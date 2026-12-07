@@ -1,0 +1,192 @@
+
+<style>
+* { box-sizing: border-box; }
+canvas { display: block; border-radius: 8px; background: #000; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; align-items: center; }
+.ctrl { display: flex; flex-direction: column; gap: 3px; min-width: 130px; }
+label { font-size: 12px; color: var(--color-text-secondary); }
+.val { font-size: 13px; font-weight: 500; color: var(--color-text-primary); }
+.code-block { background: var(--color-background-secondary); border: 0.5px solid var(--color-border-tertiary); border-radius: 8px; padding: 14px 16px; font-family: var(--font-mono); font-size: 12px; line-height: 1.7; color: var(--color-text-primary); overflow-x: auto; margin-top: 12px; white-space: pre; }
+.kw { color: #a78bfa; } .fn { color: #60a5fa; } .num { color: #f59e0b; } .cm { color: var(--color-text-secondary); }
+</style>
+
+<h2 class="sr-only">Демонстрация формулы хаотичности шарика из видео ball escape</h2>
+
+<canvas id="c" width="660" height="340"></canvas>
+
+<div class="controls">
+  <div class="ctrl">
+    <label>Хаотичность (bounceDeviation)</label>
+    <input type="range" id="dev" min="0" max="120" value="55" step="1">
+    <span class="val" id="dev-v">55°</span>
+  </div>
+  <div class="ctrl">
+    <label>Перлин-шум (noiseStrength)</label>
+    <input type="range" id="noise" min="0" max="1" value="0.35" step="0.01">
+    <span class="val" id="noise-v">0.35</span>
+  </div>
+  <div class="ctrl">
+    <label>Скорость шарика</label>
+    <input type="range" id="spd" min="1" max="6" value="3.5" step="0.1">
+    <span class="val" id="spd-v">3.5</span>
+  </div>
+  <button onclick="resetBall()" style="margin-top:14px">Сбросить</button>
+</div>
+
+<div class="code-block"><span class="cm">// ===== ФОРМУЛА ХАОСА ИЗ ВИДЕО "Ball Escape" =====</span>
+
+<span class="cm">// При каждом отскоке от стенки/кольца:</span>
+<span class="kw">function</span> <span class="fn">chaosReflect</span>(ball, normal) {
+  <span class="cm">// 1. Физическое отражение (основа)</span>
+  <span class="kw">const</span> dot = ball.vx * normal.x + ball.vy * normal.y;
+  ball.vx -= <span class="num">2</span> * dot * normal.x;
+  ball.vy -= <span class="num">2</span> * dot * normal.y;
+
+  <span class="cm">// 2. Хаотичное отклонение угла после отскока</span>
+  <span class="kw">const</span> bounceDeviation = <span class="num">55</span>;              <span class="cm">// ±55° (из видео: std=71°)</span>
+  <span class="kw">const</span> angleNoise = (Math.<span class="fn">random</span>() - <span class="num">0.5</span>) * <span class="num">2</span> * bounceDeviation;
+  <span class="kw">const</span> rad = angleNoise * Math.PI / <span class="num">180</span>;
+  <span class="kw">const</span> cos = Math.<span class="fn">cos</span>(rad), sin = Math.<span class="fn">sin</span>(rad);
+  [ball.vx, ball.vy] = [
+    ball.vx * cos - ball.vy * sin,
+    ball.vx * sin + ball.vy * cos
+  ];
+
+  <span class="cm">// 3. Перлин-шум на каждом тике (дрейф траектории)</span>
+  <span class="kw">const</span> noiseStrength = <span class="num">0.35</span>;            <span class="cm">// слабый непрерывный сдвиг</span>
+  ball.phase += <span class="num">0.08</span>;
+  ball.vx += Math.<span class="fn">sin</span>(ball.phase * <span class="num">1.3</span>) * noiseStrength;
+  ball.vy += Math.<span class="fn">cos</span>(ball.phase * <span class="num">0.9</span>) * noiseStrength;
+
+  <span class="cm">// 4. Нормализация скорости (const speed как в видео)</span>
+  <span class="kw">const</span> speed = Math.<span class="fn">hypot</span>(ball.vx, ball.vy);
+  <span class="kw">const</span> targetSpeed = <span class="num">3.5</span>;
+  ball.vx = (ball.vx / speed) * targetSpeed;
+  ball.vy = (ball.vy / speed) * targetSpeed;
+}</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const CX = W/2, CY = H/2;
+
+let deviation = 55, noiseStr = 0.35, targetSpd = 3.5;
+
+function getParams() {
+  deviation = parseFloat(document.getElementById('dev').value);
+  noiseStr = parseFloat(document.getElementById('noise').value);
+  targetSpd = parseFloat(document.getElementById('spd').value);
+  document.getElementById('dev-v').textContent = deviation + '°';
+  document.getElementById('noise-v').textContent = noiseStr.toFixed(2);
+  document.getElementById('spd-v').textContent = targetSpd.toFixed(1);
+}
+
+['dev','noise','spd'].forEach(id => document.getElementById(id).addEventListener('input', getParams));
+
+let ball, rings, trail;
+
+function resetBall() {
+  const ang = Math.random() * Math.PI * 2;
+  ball = { x: CX, y: CY, vx: Math.cos(ang) * targetSpd, vy: Math.sin(ang) * targetSpd, phase: Math.random() * 100 };
+  rings = [];
+  for (let i = 0; i < 18; i++) rings.push({ r: 50 + i * 13, gap: null });
+  trail = [];
+}
+
+resetBall();
+
+function reflect(vx, vy, nx, ny, dev, ns, phase) {
+  let dot = vx*nx + vy*ny;
+  vx -= 2*dot*nx;
+  vy -= 2*dot*ny;
+  const devRad = (Math.random()-0.5)*2*(dev*Math.PI/180);
+  const c = Math.cos(devRad), s = Math.sin(devRad);
+  [vx, vy] = [vx*c - vy*s, vx*s + vy*c];
+  vx += Math.sin(phase*1.3)*ns;
+  vy += Math.cos(phase*0.9)*ns;
+  const sp = Math.hypot(vx, vy);
+  const tspd = targetSpd;
+  return [vx/sp*tspd, vy/sp*tspd];
+}
+
+let tick = 0;
+function update() {
+  getParams();
+  ball.phase += 0.08;
+  ball.vx += Math.sin(ball.phase*1.3)*noiseStr*0.05;
+  ball.vy += Math.cos(ball.phase*0.9)*noiseStr*0.05;
+  const sp = Math.hypot(ball.vx, ball.vy);
+  ball.vx = ball.vx/sp*targetSpd;
+  ball.vy = ball.vy/sp*targetSpd;
+  ball.x += ball.vx;
+  ball.y += ball.vy;
+  trail.push({x: ball.x, y: ball.y});
+  if (trail.length > 120) trail.shift();
+  const dr = Math.hypot(ball.x - CX, ball.y - CY);
+  for (let i = 0; i < rings.length; i++) {
+    const ring = rings[i];
+    if (!ring) continue;
+    const dist = Math.abs(dr - ring.r);
+    if (dist < 5) {
+      const nx = (ball.x - CX)/dr, ny = (ball.y - CY)/dr;
+      const dot = ball.vx*nx + ball.vy*ny;
+      if ((dot > 0 && dr > ring.r) || (dot < 0 && dr < ring.r)) {
+        [ball.vx, ball.vy] = reflect(ball.vx, ball.vy, nx, ny, deviation, noiseStr, ball.phase);
+        if (Math.random() < 0.4) ring.gap = Math.atan2(ball.y-CY, ball.x-CX);
+        break;
+      }
+    }
+  }
+  if (dr > rings[rings.length-1].r + 20) resetBall();
+  if (dr < 10 && rings.length > 0) resetBall();
+  tick++;
+}
+
+function draw() {
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0,0,W,H);
+  for (let i = 0; i < rings.length; i++) {
+    const ring = rings[i];
+    if (!ring) continue;
+    ctx.save();
+    ctx.strokeStyle = `hsla(235,60%,65%,0.7)`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    if (ring.gap !== null) {
+      const gapA = ring.gap - 0.3;
+      ctx.arc(CX, CY, ring.r, ring.gap+0.3, gapA + Math.PI*2);
+    } else {
+      ctx.arc(CX, CY, ring.r, 0, Math.PI*2);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (trail.length > 2) {
+    ctx.beginPath();
+    ctx.moveTo(trail[0].x, trail[0].y);
+    for (let i = 1; i < trail.length; i++) {
+      ctx.lineTo(trail[i].x, trail[i].y);
+    }
+    ctx.strokeStyle = 'rgba(255,220,80,0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, 9, 0, Math.PI*2);
+  ctx.fillStyle = '#FFD700';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(ball.x-2, ball.y-2, 3, 0, Math.PI*2);
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.fill();
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>

@@ -1,0 +1,3943 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Ball Escape</title>
+<style>
+  :root{--bg:#050608;--ring:#39e6d4;--accent:#ff4d6d;--gold:#ffd23f;--txt:#f3f6f8;--muted:#7b8794;}
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;background:var(--bg);overflow:hidden;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;}
+  #app{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;}
+  #stage{position:relative;width:min(440px,100vw);height:min(900px,100vh);aspect-ratio:9/18.5;max-height:100vh;
+    background:radial-gradient(120% 80% at 50% 0%, #0c1014 0%, #050608 60%);overflow:hidden;display:flex;flex-direction:column;}
+  canvas{display:block;width:100%;flex:1;touch-action:none;}
+
+  #hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;
+    padding:16px 18px;pointer-events:none;z-index:5;gap:8px;font-size:13px;color:var(--txt);letter-spacing:.5px;}
+  #hud .chip{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);padding:6px 12px;border-radius:20px;
+    backdrop-filter:blur(6px);display:flex;gap:7px;align-items:center;white-space:nowrap;}
+  #hud .chip b{color:var(--ring);font-weight:700;}
+
+  /* PAUSE BUTTON */
+  #pauseBtn{pointer-events:all;cursor:pointer;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.15);
+    background:rgba(255,255,255,.07);color:var(--txt);font-size:14px;display:flex;align-items:center;justify-content:center;
+    backdrop-filter:blur(6px);transition:background .15s,transform .12s;flex-shrink:0;}
+  #pauseBtn:active{transform:scale(.9);}
+  #pauseBtn:hover{background:rgba(255,255,255,.13);}
+
+  /* REC BUTTON */
+  #recBtn{pointer-events:all;cursor:pointer;height:36px;padding:0 13px;border-radius:20px;
+    border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.07);color:var(--txt);
+    font-family:inherit;font-size:12px;font-weight:700;letter-spacing:.5px;
+    display:flex;align-items:center;gap:7px;backdrop-filter:blur(6px);
+    transition:background .15s,transform .12s,border-color .15s,color .15s;flex-shrink:0;}
+  #recBtn:active{transform:scale(.92);}
+  #recBtn:hover{background:rgba(255,255,255,.13);}
+  #recBtn .rec-dot{width:9px;height:9px;border-radius:50%;background:var(--accent);
+    box-shadow:0 0 8px var(--accent);flex-shrink:0;}
+  #recBtn.recording{border-color:var(--accent);background:rgba(255,77,109,.16);color:#ffd0d8;
+    box-shadow:0 0 14px rgba(255,77,109,.35);}
+  #recBtn.recording .rec-dot{animation:recBlink .9s steps(1,end) infinite;}
+  @keyframes recBlink{0%,49%{opacity:1;}50%,100%{opacity:.12;}}
+
+  /* FULLSCREEN STAGE (endless mode) — fill the whole viewport, no distortion */
+  #stage.fs{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;
+    max-width:none!important;max-height:none!important;aspect-ratio:auto!important;border-radius:0!important;z-index:40;}
+  #stage.fs canvas{width:100vw!important;height:100vh!important;flex:none!important;}
+
+  /* PAUSE OVERLAY */
+  #pauseOverlay{position:absolute;inset:0;z-index:9;background:rgba(5,6,8,.72);backdrop-filter:blur(4px);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;}
+  #pauseOverlay .pause-icon{font-size:48px;opacity:.8;}
+  #pauseOverlay .pause-label{font-size:13px;letter-spacing:6px;color:var(--ring);text-transform:uppercase;opacity:.7;}
+  #pauseOverlay .btn{pointer-events:all;}
+
+  #question{position:absolute;top:64px;left:0;right:0;text-align:center;z-index:5;color:var(--txt);font-size:20px;
+    font-weight:700;letter-spacing:.3px;text-shadow:0 2px 18px rgba(0,0,0,.6);pointer-events:none;padding:0 24px;transition:opacity .4s;}
+
+  .overlay{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:22px;padding:32px;text-align:center;background:radial-gradient(120% 90% at 50% 30%, rgba(8,12,16,.55), rgba(5,6,8,.94));backdrop-filter:blur(2px);}
+  .hidden{display:none!important;}
+  .logo{font-size:13px;letter-spacing:7px;color:var(--ring);text-transform:uppercase;margin-bottom:-6px;opacity:.8;}
+  h1{font-size:54px;font-weight:800;line-height:.92;color:var(--txt);letter-spacing:-1px;text-shadow:0 0 28px rgba(57,230,212,.35);}
+  h1 span{display:block;background:linear-gradient(90deg,#39e6d4,#5ad1ff);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .sub{color:var(--muted);font-size:15px;max-width:280px;line-height:1.5;}
+  .btn{cursor:pointer;border:none;border-radius:16px;font-family:inherit;font-weight:700;font-size:18px;letter-spacing:.5px;
+    padding:16px 0;width:230px;color:#04110f;background:linear-gradient(180deg,#54f0dd,#23c6b4);
+    box-shadow:0 8px 30px rgba(57,230,212,.4),inset 0 1px 0 rgba(255,255,255,.4);transition:transform .12s ease;}
+  .btn:active{transform:scale(.96);}
+  .btn.ghost{background:transparent;color:var(--txt);border:1px solid rgba(255,255,255,.16);box-shadow:none;font-size:15px;padding:13px 0;width:200px;}
+
+  #settings{justify-content:flex-start;overflow-y:auto;gap:14px;padding:28px 24px 44px;}
+  #settings h1{font-size:34px;}
+  .row{display:flex;flex-direction:column;gap:9px;width:280px;}
+  .row label{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);}
+  .row label b{color:var(--ring);}
+  input[type=range]{-webkit-appearance:none;height:5px;border-radius:5px;background:rgba(255,255,255,.12);}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--ring);box-shadow:0 0 10px rgba(57,230,212,.7);cursor:pointer;}
+
+  .section-title{width:280px;text-align:left;color:var(--txt);font-size:15px;font-weight:700;display:flex;justify-content:space-between;align-items:center;margin-top:8px;}
+  .mini{display:flex;gap:8px;}
+  .mini button{cursor:pointer;font-family:inherit;font-size:11px;color:var(--muted);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);padding:4px 9px;border-radius:8px;}
+  
+  /* EVENT GRID */
+  .event-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:280px;}
+  .event-wrap{display:flex;flex-direction:column;gap:0;}
+  .event-wrap.full{grid-column:1/-1;}
+
+  .event{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 11px;border:1px solid rgba(255,255,255,.1);
+    border-radius:12px;cursor:pointer;background:rgba(255,255,255,.03);transition:all .15s ease;text-align:left;
+    border-bottom-left-radius:12px;border-bottom-right-radius:12px;}
+  .event-wrap.open .event{border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-color:transparent;}
+  .event .top{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--txt);font-weight:600;}
+  .event .desc{font-size:10.5px;color:var(--muted);line-height:1.25;}
+  .event.on{border-color:var(--ring);background:rgba(57,230,212,.13);box-shadow:inset 0 0 14px rgba(57,230,212,.22);}
+  .event.on .desc{color:#bfeee8;}
+
+  /* EVENT POPUP */
+  .event-popup{display:none;width:100%;padding:10px 12px 12px;background:rgba(57,230,212,.07);
+    border:1px solid var(--ring);border-top:none;border-bottom-left-radius:12px;border-bottom-right-radius:12px;
+    flex-direction:column;gap:8px;animation:slideDown .18s ease;}
+  .event-popup.full{border:1px solid var(--ring);border-top:none;}
+  .event-wrap.open .event-popup{display:flex;}
+  @keyframes slideDown{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:translateY(0);}}
+
+  .ep-row{display:flex;flex-direction:column;gap:4px;}
+  .ep-row label{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);}
+  .ep-row label b{color:var(--ring);font-size:11px;}
+  .ep-row input[type=range]{height:4px;}
+  .ep-chips{display:flex;flex-wrap:wrap;gap:5px;}
+  .ep-chip{cursor:pointer;font-size:10px;color:var(--muted);background:rgba(255,255,255,.04);
+    border:1px solid rgba(255,255,255,.1);padding:4px 8px;border-radius:7px;font-family:inherit;}
+  .ep-chip.on{border-color:var(--ring);color:var(--txt);background:rgba(57,230,212,.15);}
+
+  .curve-row{display:flex;flex-wrap:wrap;gap:7px;width:280px;}
+  .curve{cursor:pointer;font-size:12px;color:var(--muted);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);padding:7px 11px;border-radius:10px;}
+  .curve.on{border-color:var(--ring);color:var(--txt);background:rgba(57,230,212,.13);}
+  .filebtn{cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(57,230,212,.12);
+    border:1px solid var(--ring);color:var(--ring);font-weight:600;font-size:14px;padding:11px 0;border-radius:12px;width:280px;}
+  .fname{font-size:12px;color:var(--muted);text-align:center;width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .textin{width:280px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;color:var(--txt);
+    font-family:inherit;font-size:14px;padding:10px 12px;text-align:center;}
+  .textin:focus{outline:none;border-color:var(--ring);}
+
+  .result-emoji{font-size:46px;}
+  .win h1 span{background:linear-gradient(90deg,#ffd23f,#ff8a5a);-webkit-background-clip:text;background-clip:text;}
+  .stat{display:flex;gap:26px;color:var(--muted);font-size:14px;}
+  .stat b{display:block;color:var(--txt);font-size:24px;font-weight:800;margin-top:2px;}
+  .credit{position:absolute;bottom:14px;left:18px;z-index:5;color:var(--muted);font-size:12px;pointer-events:none;}
+  .credit b{color:var(--txt);}
+  #mute{position:absolute;bottom:14px;right:16px;z-index:6;cursor:pointer;width:40px;height:40px;border-radius:50%;
+    border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);color:var(--txt);font-size:18px;display:flex;align-items:center;justify-content:center;}
+
+  /* TIME-UP (lose) result variant */
+  #result.lose h1{text-shadow:0 0 28px rgba(255,59,92,.35);}
+  #result.lose h1 span{background:linear-gradient(90deg,#ff3b5c,#ff8a5a);-webkit-background-clip:text;background-clip:text;color:transparent;}
+
+  /* TOAST */
+  #toast{position:absolute;left:50%;bottom:64px;transform:translateX(-50%) translateY(8px);z-index:11;
+    max-width:84%;text-align:center;font-size:12.5px;font-weight:600;letter-spacing:.3px;color:var(--txt);
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:9px 14px;
+    backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <div id="hud" class="hidden">
+      <div class="chip">Rings <b id="ringsLeft">0</b></div>
+      <div class="chip" id="ballsChip">Balls <b id="ballsCount">1</b></div>
+      <div class="chip">Time <b id="timer">0.0</b></div>
+      <button id="recBtn" title="Record video"><span class="rec-dot"></span><span id="recLabel">REC</span></button>
+      <button id="pauseBtn" title="Pause">⏸</button>
+    </div>
+    <div id="question" class="hidden"></div>
+    <canvas id="game"></canvas>
+    <div class="credit hidden" id="credit"><b>Ball Escape</b> · прототип</div>
+    <div id="mute" class="hidden">🔊</div>
+    <div id="toast"></div>
+
+    <!-- PAUSE OVERLAY -->
+    <div id="pauseOverlay" class="hidden">
+      <div class="pause-icon">⏸</div>
+      <div class="pause-label">PAUSED</div>
+      <button class="btn" id="resumeBtn">Resume</button>
+      <button class="btn ghost" id="pauseMenuBtn">Menu</button>
+    </div>
+
+    <!-- MENU -->
+    <div id="menu" class="overlay">
+      <div class="logo">Satisfying</div>
+      <h1>BALL<span>ESCAPE</span></h1>
+      <p class="sub">Шарик заперт в спирали. Кольца крутятся — в каждом есть щель. Сможет ли он вырваться наружу?</p>
+      <button class="btn" id="playBtn">Играть</button>
+      <button class="btn ghost" id="settingsBtn">Settings</button>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="settings" class="overlay hidden">
+      <h1>Settings</h1>
+
+      <div class="row"><label>Rings <b id="ringsVal">14</b></label><input type="range" id="ringsRange" min="6" max="24" value="14"></div>
+
+      <div class="section-title"><span>Endless</span></div>
+      <div class="event" id="endlessToggle" style="width:280px;"><div class="top">∞ Endless mode (fullscreen 1440p)</div><div class="desc">fills the screen in high resolution with correct proportions; starts with 100 rings, most off-screen — pass one and a new one slides in from beyond the edge, forever</div></div>
+      <div class="event" id="ringCounterToggle" style="width:280px;margin-top:8px;"><div class="top">🔢 Ring counter</div><div class="desc">shows just the number of rings passed, where the countdown normally appears</div></div>
+
+      <div class="section-title"><span>Physics</span></div>
+      <div class="row"><label>Launch speed <b id="chaosSpeedVal">3.5</b></label><input type="range" id="chaosSpeedRange" min="5" max="120" value="35" step="1"></div>
+      <div class="row"><label>Gravity <b id="gravVal">0.25</b></label><input type="range" id="gravRange" min="1" max="120" value="25" step="1"></div>
+      <div class="row"><label>Bounce deviation <b id="chaosDevVal">55°</b></label><input type="range" id="chaosDevRange" min="0" max="120" value="55" step="1"></div>
+
+      <div class="row"><label>Spin speed <b id="spinVal">1.0</b></label><input type="range" id="spinRange" min="2" max="30" value="10"></div>
+      <div class="row"><label>Gap size <b id="gapVal">44°</b></label><input type="range" id="gapRange" min="20" max="80" value="44"></div>
+
+      <div class="section-title"><span>Ball size</span></div>
+      <div class="row"><label>Constant growth <b id="growVal">0 px/s</b></label><input type="range" id="growRange" min="0" max="100" value="0"></div>
+      <div class="row"><label>Shrink on hit <b id="shrinkVal">0%</b></label><input type="range" id="shrinkRange" min="0" max="50" value="0"></div>
+
+      <div class="section-title"><span>Ring distribution</span></div>
+      <div class="curve-row" id="curveRow"></div>
+
+      <div class="section-title"><span>Obstacles</span></div>
+      <div class="event" id="gradToggle" style="width:280px;"><div class="top">🌈 Ring gradient</div><div class="desc">smooth color shift along the spiral</div></div>
+      <div class="event" id="rainbowRingToggle" style="width:280px;margin-top:8px;"><div class="top">🎨 Rainbow rings</div><div class="desc">every ring a distinct vivid color across the full spectrum</div></div>
+      <div class="event" id="hardModeToggle" style="width:280px;margin-top:8px;"><div class="top">💀 Hard mode</div><div class="desc">ring disappears only when the ball's widest part passes the gap; oversized ball can't fit</div></div>
+      <div class="event" id="syncDirToggle" style="width:280px;margin-top:8px;"><div class="top">🔄 Synchronized directions</div><div class="desc">all rings spin in unison — gaps align into a single spiral corridor</div></div>
+      <div class="event" id="varVelToggle" style="width:280px;margin-top:8px;"><div class="top">🌀 Varied layer speeds</div><div class="desc">each layer has its own speed, gaps drift to different spots — like the video</div></div>
+      <div class="event" id="reverseDirToggle" style="width:280px;margin-top:8px;"><div class="top">↔️ Reverse direction on hit</div><div class="desc">all rings reverse spin direction on every bounce</div></div>
+
+      <div class="section-title"><span>Ring spin transfer</span></div>
+      <div class="event-wrap full" id="spinTransferWrap">
+        <div class="event" id="spinTransferToggle" style="width:280px;">
+          <div class="top">🌪️ Spin transfer to ball</div>
+          <div class="desc">ball picks up ring rotation momentum on contact</div>
+        </div>
+        <div class="event-popup full" id="spinTransferPopup">
+          <div class="ep-row">
+            <label><span>Transfer % (impulse strength)</span><b id="spinTransferVal">20%</b></label>
+            <input type="range" id="spinTransferRange" min="1" max="100" value="20">
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title"><span>Ring squeeze (visual)</span></div>
+      <div class="event-wrap full" id="squeezeWrap">
+        <div class="event" id="squeezeToggle" style="width:280px;">
+          <div class="top">🫸 Visual ring squeeze on hit</div>
+          <div class="desc">rings briefly scale inward on bounce — purely visual, no physics</div>
+        </div>
+        <div class="event-popup full" id="squeezePopup">
+          <div class="ep-row">
+            <label><span>Squeeze amount (px)</span><b id="squeezeAmtVal">4</b></label>
+            <input type="range" id="squeezeAmtRange" min="1" max="20" value="4">
+          </div>
+          <div class="ep-row">
+            <label><span>Recovery speed</span><b id="squeezeRecVal">0.20</b></label>
+            <input type="range" id="squeezeRecRange" min="5" max="60" value="20">
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title"><span>Timer</span></div>
+      <div class="event-wrap full" id="countdownWrap">
+        <div class="event" id="countdownToggle" style="width:280px;">
+          <div class="top">⏳ 60-second countdown</div>
+          <div class="desc">reverse countdown drawn on canvas; at 00:00 — game over</div>
+        </div>
+        <div class="event-popup full" id="countdownPopup">
+          <div class="ep-row">
+            <label><span>Counter color</span></label>
+            <div class="ep-chips" id="cdColorChips"></div>
+          </div>
+          <div class="ep-row" style="flex-direction:row;align-items:center;justify-content:space-between;margin-top:4px;">
+            <span style="font-size:11px;color:var(--muted);">Show overlay text</span>
+            <div id="cdTextToggle" class="ep-chip on" style="font-size:11px;">on</div>
+          </div>
+          <div class="ep-row" id="cdCustomTextRow" style="margin-top:4px;">
+            <label><span style="font-size:11px;color:var(--muted);">Custom text (leave empty = default)</span></label>
+            <input type="text" class="textin" id="cdCustomTextInput" value="" placeholder="e.g. The ball has X seconds to escape" style="width:100%;font-size:12px;padding:7px 10px;margin-top:4px;">
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title"><span>Recording</span></div>
+      <div class="event-wrap full" id="autoRecWrap">
+        <div class="event" id="autoRecToggle" style="width:280px;">
+          <div class="top">📹 Auto-record from start</div>
+          <div class="desc">recording starts on first frame and auto-stops after timer or countdown</div>
+        </div>
+        <div class="event-popup full" id="autoRecPopup">
+          <div class="ep-row">
+            <label><span>Duration, sec</span></label>
+            <input type="text" class="textin" id="autoRecDurInput" value="10" inputmode="decimal" placeholder="e.g. 10 or 7.5" style="width:100%;">
+          </div>
+        </div>
+      </div>
+      <div class="event on" id="rejectToggle" style="width:280px;margin-top:8px;"><div class="top">🚫 Reject bad takes</div><div class="desc">if ball inflates to fill screen or take looks glitchy — video is discarded</div></div>
+      <label class="filebtn" id="folderBtn" style="margin-top:10px;">📁 Save folder</label>
+      <div id="folderName" class="fname">no folder selected — normal download</div>
+
+      <div class="section-title"><span>File numbering</span></div>
+      <div class="row"><label>Start index <b id="fileIdxVal">1</b></label><input type="range" id="fileIdxRange" min="1" max="999" value="1"></div>
+      <div class="fname" id="filePreview" style="margin-top:-4px;">next: ball-escape-0001.webm</div>
+
+      <div class="section-title"><span>Overlay text on canvas</span></div>
+      <div class="event-wrap full" id="overlayTextWrap">
+        <div class="event" id="overlayTextToggle" style="width:280px;">
+          <div class="top">💬 Show overlay text</div>
+          <div class="desc">display custom text on canvas during gameplay</div>
+        </div>
+        <div class="event-popup full" id="overlayTextPopup">
+          <div class="ep-row">
+            <input type="text" class="textin" id="overlayTextInput" value="" placeholder="Your text here…" style="width:100%;font-size:13px;margin-top:4px;">
+          </div>
+          <div class="ep-row" style="flex-direction:row;align-items:center;justify-content:space-between;margin-top:4px;">
+            <span style="font-size:11px;color:var(--muted);">Position</span>
+            <div class="ep-chips" id="overlayTextPosChips"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title"><span>Shrink rings over time</span></div>
+      <div class="event-wrap full" id="timeDriftWrap">
+        <div class="event" id="timeDriftToggle" style="width:280px;">
+          <div class="top">🕐 Time-based ring shrink</div>
+          <div class="desc">rings slowly shrink toward center over time (not on hit)</div>
+        </div>
+        <div class="event-popup full" id="timeDriftPopup">
+          <div class="ep-row">
+            <label><span>Shrink speed (px/s)</span><b id="timeDriftSpeedVal">0.5</b></label>
+            <input type="range" id="timeDriftSpeedRange" min="1" max="50" value="5">
+          </div>
+          <div class="ep-row">
+            <label><span>Min radius %</span><b id="timeDriftMinVal">30%</b></label>
+            <input type="range" id="timeDriftMinRange" min="10" max="80" value="30">
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title"><span>Watermark</span></div>
+      <input class="textin" id="wmInput" value="Ukipap" maxlength="24" placeholder="center text">
+
+      <div class="section-title"><span>Music</span></div>
+      <label class="filebtn">🎵 Import MP3<input type="file" id="musicFile" accept="audio/*" hidden></label>
+      <div id="musicName" class="fname">no file selected</div>
+      <div class="event" id="bgToggle" style="width:280px;"><div class="top">🔁 Background music</div><div class="desc">loop through the whole level</div></div>
+      <div class="row"><label>Hit music duration <b id="musicDurVal">0.6s</b></label><input type="range" id="musicDurRange" min="1" max="40" value="6"></div>
+
+      <div class="section-title"><span>Hit sound</span></div>
+      <label class="filebtn">🔊 Import sound<input type="file" id="hitFile" accept="audio/*" hidden></label>
+      <div id="hitName" class="fname">no file selected</div>
+      <div class="event" id="customHitToggle" style="width:280px;"><div class="top">🔊 Custom hit sound</div><div class="desc">play uploaded sound on every bounce instead of synth click</div></div>
+      <div class="row"><label>Hit volume <b id="hitVolVal">80%</b></label><input type="range" id="hitVolRange" min="0" max="100" value="80"></div>
+
+      <div class="section-title"><span>Collision events</span>
+        <div class="mini"><button id="allOn">All</button><button id="allOff">Reset</button></div>
+      </div>
+      <div class="event-grid" id="eventGrid"></div>
+
+      <button class="btn ghost" id="backBtn">Back</button>
+    </div>
+
+    <!-- RESULT -->
+    <div id="result" class="overlay win hidden">
+      <div class="result-emoji" id="resEmoji">🎉</div>
+      <h1 id="resTitle" style="font-size:42px;">FREEDOM<span>ball escaped!</span></h1>
+      <div class="stat">
+        <div>Time<b id="rTime">0.0s</b></div>
+        <div>Bounces<b id="rBounce">0</b></div>
+        <div>Balls<b id="rBalls">1</b></div>
+      </div>
+      <button class="btn" id="againBtn">Play again</button>
+      <button class="btn ghost" id="menuBtn">Menu</button>
+    </div>
+  </div>
+</div>
+
+<!-- mp4-muxer v5.2.2 (Vanilagy, MIT) — inlined for self-contained MP4 muxing -->
+<script>
+"use strict";
+var Mp4Muxer = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+  var __accessCheck = (obj, member, msg) => {
+    if (!member.has(obj))
+      throw TypeError("Cannot " + msg);
+  };
+  var __privateGet = (obj, member, getter) => {
+    __accessCheck(obj, member, "read from private field");
+    return getter ? getter.call(obj) : member.get(obj);
+  };
+  var __privateAdd = (obj, member, value) => {
+    if (member.has(obj))
+      throw TypeError("Cannot add the same private member more than once");
+    member instanceof WeakSet ? member.add(obj) : member.set(obj, value);
+  };
+  var __privateSet = (obj, member, value, setter) => {
+    __accessCheck(obj, member, "write to private field");
+    setter ? setter.call(obj, value) : member.set(obj, value);
+    return value;
+  };
+  var __privateWrapper = (obj, member, setter, getter) => ({
+    set _(value) {
+      __privateSet(obj, member, value, setter);
+    },
+    get _() {
+      return __privateGet(obj, member, getter);
+    }
+  });
+  var __privateMethod = (obj, member, method) => {
+    __accessCheck(obj, member, "access private method");
+    return method;
+  };
+
+  // src/index.ts
+  var src_exports = {};
+  __export(src_exports, {
+    ArrayBufferTarget: () => ArrayBufferTarget,
+    FileSystemWritableFileStreamTarget: () => FileSystemWritableFileStreamTarget,
+    Muxer: () => Muxer,
+    StreamTarget: () => StreamTarget
+  });
+
+  // src/misc.ts
+  var bytes = new Uint8Array(8);
+  var view = new DataView(bytes.buffer);
+  var u8 = (value) => {
+    return [(value % 256 + 256) % 256];
+  };
+  var u16 = (value) => {
+    view.setUint16(0, value, false);
+    return [bytes[0], bytes[1]];
+  };
+  var i16 = (value) => {
+    view.setInt16(0, value, false);
+    return [bytes[0], bytes[1]];
+  };
+  var u24 = (value) => {
+    view.setUint32(0, value, false);
+    return [bytes[1], bytes[2], bytes[3]];
+  };
+  var u32 = (value) => {
+    view.setUint32(0, value, false);
+    return [bytes[0], bytes[1], bytes[2], bytes[3]];
+  };
+  var i32 = (value) => {
+    view.setInt32(0, value, false);
+    return [bytes[0], bytes[1], bytes[2], bytes[3]];
+  };
+  var u64 = (value) => {
+    view.setUint32(0, Math.floor(value / 2 ** 32), false);
+    view.setUint32(4, value, false);
+    return [bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7]];
+  };
+  var fixed_8_8 = (value) => {
+    view.setInt16(0, 2 ** 8 * value, false);
+    return [bytes[0], bytes[1]];
+  };
+  var fixed_16_16 = (value) => {
+    view.setInt32(0, 2 ** 16 * value, false);
+    return [bytes[0], bytes[1], bytes[2], bytes[3]];
+  };
+  var fixed_2_30 = (value) => {
+    view.setInt32(0, 2 ** 30 * value, false);
+    return [bytes[0], bytes[1], bytes[2], bytes[3]];
+  };
+  var ascii = (text, nullTerminated = false) => {
+    let bytes2 = Array(text.length).fill(null).map((_, i) => text.charCodeAt(i));
+    if (nullTerminated)
+      bytes2.push(0);
+    return bytes2;
+  };
+  var last = (arr) => {
+    return arr && arr[arr.length - 1];
+  };
+  var lastPresentedSample = (samples) => {
+    let result = void 0;
+    for (let sample of samples) {
+      if (!result || sample.presentationTimestamp > result.presentationTimestamp) {
+        result = sample;
+      }
+    }
+    return result;
+  };
+  var intoTimescale = (timeInSeconds, timescale, round = true) => {
+    let value = timeInSeconds * timescale;
+    return round ? Math.round(value) : value;
+  };
+  var rotationMatrix = (rotationInDegrees) => {
+    let theta = rotationInDegrees * (Math.PI / 180);
+    let cosTheta = Math.cos(theta);
+    let sinTheta = Math.sin(theta);
+    return [
+      cosTheta,
+      sinTheta,
+      0,
+      -sinTheta,
+      cosTheta,
+      0,
+      0,
+      0,
+      1
+    ];
+  };
+  var IDENTITY_MATRIX = rotationMatrix(0);
+  var matrixToBytes = (matrix) => {
+    return [
+      fixed_16_16(matrix[0]),
+      fixed_16_16(matrix[1]),
+      fixed_2_30(matrix[2]),
+      fixed_16_16(matrix[3]),
+      fixed_16_16(matrix[4]),
+      fixed_2_30(matrix[5]),
+      fixed_16_16(matrix[6]),
+      fixed_16_16(matrix[7]),
+      fixed_2_30(matrix[8])
+    ];
+  };
+  var deepClone = (x) => {
+    if (!x)
+      return x;
+    if (typeof x !== "object")
+      return x;
+    if (Array.isArray(x))
+      return x.map(deepClone);
+    return Object.fromEntries(Object.entries(x).map(([key, value]) => [key, deepClone(value)]));
+  };
+  var isU32 = (value) => {
+    return value >= 0 && value < 2 ** 32;
+  };
+
+  // src/box.ts
+  var box = (type, contents, children) => ({
+    type,
+    contents: contents && new Uint8Array(contents.flat(10)),
+    children
+  });
+  var fullBox = (type, version, flags, contents, children) => box(
+    type,
+    [u8(version), u24(flags), contents ?? []],
+    children
+  );
+  var ftyp = (details) => {
+    let minorVersion = 512;
+    if (details.fragmented)
+      return box("ftyp", [
+        ascii("iso5"),
+        // Major brand
+        u32(minorVersion),
+        // Minor version
+        // Compatible brands
+        ascii("iso5"),
+        ascii("iso6"),
+        ascii("mp41")
+      ]);
+    return box("ftyp", [
+      ascii("isom"),
+      // Major brand
+      u32(minorVersion),
+      // Minor version
+      // Compatible brands
+      ascii("isom"),
+      details.holdsAvc ? ascii("avc1") : [],
+      ascii("mp41")
+    ]);
+  };
+  var mdat = (reserveLargeSize) => ({ type: "mdat", largeSize: reserveLargeSize });
+  var free = (size) => ({ type: "free", size });
+  var moov = (tracks, creationTime, fragmented = false) => box("moov", null, [
+    mvhd(creationTime, tracks),
+    ...tracks.map((x) => trak(x, creationTime)),
+    fragmented ? mvex(tracks) : null
+  ]);
+  var mvhd = (creationTime, tracks) => {
+    let duration = intoTimescale(Math.max(
+      0,
+      ...tracks.filter((x) => x.samples.length > 0).map((x) => {
+        const lastSample = lastPresentedSample(x.samples);
+        return lastSample.presentationTimestamp + lastSample.duration;
+      })
+    ), GLOBAL_TIMESCALE);
+    let nextTrackId = Math.max(...tracks.map((x) => x.id)) + 1;
+    let needsU64 = !isU32(creationTime) || !isU32(duration);
+    let u32OrU64 = needsU64 ? u64 : u32;
+    return fullBox("mvhd", +needsU64, 0, [
+      u32OrU64(creationTime),
+      // Creation time
+      u32OrU64(creationTime),
+      // Modification time
+      u32(GLOBAL_TIMESCALE),
+      // Timescale
+      u32OrU64(duration),
+      // Duration
+      fixed_16_16(1),
+      // Preferred rate
+      fixed_8_8(1),
+      // Preferred volume
+      Array(10).fill(0),
+      // Reserved
+      matrixToBytes(IDENTITY_MATRIX),
+      // Matrix
+      Array(24).fill(0),
+      // Pre-defined
+      u32(nextTrackId)
+      // Next track ID
+    ]);
+  };
+  var trak = (track, creationTime) => box("trak", null, [
+    tkhd(track, creationTime),
+    mdia(track, creationTime)
+  ]);
+  var tkhd = (track, creationTime) => {
+    let lastSample = lastPresentedSample(track.samples);
+    let durationInGlobalTimescale = intoTimescale(
+      lastSample ? lastSample.presentationTimestamp + lastSample.duration : 0,
+      GLOBAL_TIMESCALE
+    );
+    let needsU64 = !isU32(creationTime) || !isU32(durationInGlobalTimescale);
+    let u32OrU64 = needsU64 ? u64 : u32;
+    let matrix;
+    if (track.info.type === "video") {
+      matrix = typeof track.info.rotation === "number" ? rotationMatrix(track.info.rotation) : track.info.rotation;
+    } else {
+      matrix = IDENTITY_MATRIX;
+    }
+    return fullBox("tkhd", +needsU64, 3, [
+      u32OrU64(creationTime),
+      // Creation time
+      u32OrU64(creationTime),
+      // Modification time
+      u32(track.id),
+      // Track ID
+      u32(0),
+      // Reserved
+      u32OrU64(durationInGlobalTimescale),
+      // Duration
+      Array(8).fill(0),
+      // Reserved
+      u16(0),
+      // Layer
+      u16(0),
+      // Alternate group
+      fixed_8_8(track.info.type === "audio" ? 1 : 0),
+      // Volume
+      u16(0),
+      // Reserved
+      matrixToBytes(matrix),
+      // Matrix
+      fixed_16_16(track.info.type === "video" ? track.info.width : 0),
+      // Track width
+      fixed_16_16(track.info.type === "video" ? track.info.height : 0)
+      // Track height
+    ]);
+  };
+  var mdia = (track, creationTime) => box("mdia", null, [
+    mdhd(track, creationTime),
+    hdlr(track.info.type === "video" ? "vide" : "soun"),
+    minf(track)
+  ]);
+  var mdhd = (track, creationTime) => {
+    let lastSample = lastPresentedSample(track.samples);
+    let localDuration = intoTimescale(
+      lastSample ? lastSample.presentationTimestamp + lastSample.duration : 0,
+      track.timescale
+    );
+    let needsU64 = !isU32(creationTime) || !isU32(localDuration);
+    let u32OrU64 = needsU64 ? u64 : u32;
+    return fullBox("mdhd", +needsU64, 0, [
+      u32OrU64(creationTime),
+      // Creation time
+      u32OrU64(creationTime),
+      // Modification time
+      u32(track.timescale),
+      // Timescale
+      u32OrU64(localDuration),
+      // Duration
+      u16(21956),
+      // Language ("und", undetermined)
+      u16(0)
+      // Quality
+    ]);
+  };
+  var hdlr = (componentSubtype) => fullBox("hdlr", 0, 0, [
+    ascii("mhlr"),
+    // Component type
+    ascii(componentSubtype),
+    // Component subtype
+    u32(0),
+    // Component manufacturer
+    u32(0),
+    // Component flags
+    u32(0),
+    // Component flags mask
+    ascii("mp4-muxer-hdlr", true)
+    // Component name
+  ]);
+  var minf = (track) => box("minf", null, [
+    track.info.type === "video" ? vmhd() : smhd(),
+    dinf(),
+    stbl(track)
+  ]);
+  var vmhd = () => fullBox("vmhd", 0, 1, [
+    u16(0),
+    // Graphics mode
+    u16(0),
+    // Opcolor R
+    u16(0),
+    // Opcolor G
+    u16(0)
+    // Opcolor B
+  ]);
+  var smhd = () => fullBox("smhd", 0, 0, [
+    u16(0),
+    // Balance
+    u16(0)
+    // Reserved
+  ]);
+  var dinf = () => box("dinf", null, [
+    dref()
+  ]);
+  var dref = () => fullBox("dref", 0, 0, [
+    u32(1)
+    // Entry count
+  ], [
+    url()
+  ]);
+  var url = () => fullBox("url ", 0, 1);
+  var stbl = (track) => {
+    const needsCtts = track.compositionTimeOffsetTable.length > 1 || track.compositionTimeOffsetTable.some((x) => x.sampleCompositionTimeOffset !== 0);
+    return box("stbl", null, [
+      stsd(track),
+      stts(track),
+      stss(track),
+      stsc(track),
+      stsz(track),
+      stco(track),
+      needsCtts ? ctts(track) : null
+    ]);
+  };
+  var stsd = (track) => fullBox("stsd", 0, 0, [
+    u32(1)
+    // Entry count
+  ], [
+    track.info.type === "video" ? videoSampleDescription(
+      VIDEO_CODEC_TO_BOX_NAME[track.info.codec],
+      track
+    ) : soundSampleDescription(
+      AUDIO_CODEC_TO_BOX_NAME[track.info.codec],
+      track
+    )
+  ]);
+  var videoSampleDescription = (compressionType, track) => box(compressionType, [
+    Array(6).fill(0),
+    // Reserved
+    u16(1),
+    // Data reference index
+    u16(0),
+    // Pre-defined
+    u16(0),
+    // Reserved
+    Array(12).fill(0),
+    // Pre-defined
+    u16(track.info.width),
+    // Width
+    u16(track.info.height),
+    // Height
+    u32(4718592),
+    // Horizontal resolution
+    u32(4718592),
+    // Vertical resolution
+    u32(0),
+    // Reserved
+    u16(1),
+    // Frame count
+    Array(32).fill(0),
+    // Compressor name
+    u16(24),
+    // Depth
+    i16(65535)
+    // Pre-defined
+  ], [
+    VIDEO_CODEC_TO_CONFIGURATION_BOX[track.info.codec](track),
+    track.info.decoderConfig.colorSpace ? colr(track) : null
+  ]);
+  var COLOR_PRIMARIES_MAP = {
+    "bt709": 1,
+    // ITU-R BT.709
+    "bt470bg": 5,
+    // ITU-R BT.470BG
+    "smpte170m": 6
+    // ITU-R BT.601 525 - SMPTE 170M
+  };
+  var TRANSFER_CHARACTERISTICS_MAP = {
+    "bt709": 1,
+    // ITU-R BT.709
+    "smpte170m": 6,
+    // SMPTE 170M
+    "iec61966-2-1": 13
+    // IEC 61966-2-1
+  };
+  var MATRIX_COEFFICIENTS_MAP = {
+    "rgb": 0,
+    // Identity
+    "bt709": 1,
+    // ITU-R BT.709
+    "bt470bg": 5,
+    // ITU-R BT.470BG
+    "smpte170m": 6
+    // SMPTE 170M
+  };
+  var colr = (track) => box("colr", [
+    ascii("nclx"),
+    // Colour type
+    u16(COLOR_PRIMARIES_MAP[track.info.decoderConfig.colorSpace.primaries]),
+    // Colour primaries
+    u16(TRANSFER_CHARACTERISTICS_MAP[track.info.decoderConfig.colorSpace.transfer]),
+    // Transfer characteristics
+    u16(MATRIX_COEFFICIENTS_MAP[track.info.decoderConfig.colorSpace.matrix]),
+    // Matrix coefficients
+    u8((track.info.decoderConfig.colorSpace.fullRange ? 1 : 0) << 7)
+    // Full range flag
+  ]);
+  var avcC = (track) => track.info.decoderConfig && box("avcC", [
+    // For AVC, description is an AVCDecoderConfigurationRecord, so nothing else to do here
+    ...new Uint8Array(track.info.decoderConfig.description)
+  ]);
+  var hvcC = (track) => track.info.decoderConfig && box("hvcC", [
+    // For HEVC, description is a HEVCDecoderConfigurationRecord, so nothing else to do here
+    ...new Uint8Array(track.info.decoderConfig.description)
+  ]);
+  var vpcC = (track) => {
+    if (!track.info.decoderConfig) {
+      return null;
+    }
+    let decoderConfig = track.info.decoderConfig;
+    if (!decoderConfig.colorSpace) {
+      throw new Error(`'colorSpace' is required in the decoder config for VP9.`);
+    }
+    let parts = decoderConfig.codec.split(".");
+    let profile = Number(parts[1]);
+    let level = Number(parts[2]);
+    let bitDepth = Number(parts[3]);
+    let chromaSubsampling = 0;
+    let thirdByte = (bitDepth << 4) + (chromaSubsampling << 1) + Number(decoderConfig.colorSpace.fullRange);
+    let colourPrimaries = 2;
+    let transferCharacteristics = 2;
+    let matrixCoefficients = 2;
+    return fullBox("vpcC", 1, 0, [
+      u8(profile),
+      // Profile
+      u8(level),
+      // Level
+      u8(thirdByte),
+      // Bit depth, chroma subsampling, full range
+      u8(colourPrimaries),
+      // Colour primaries
+      u8(transferCharacteristics),
+      // Transfer characteristics
+      u8(matrixCoefficients),
+      // Matrix coefficients
+      u16(0)
+      // Codec initialization data size
+    ]);
+  };
+  var av1C = () => {
+    let marker = 1;
+    let version = 1;
+    let firstByte = (marker << 7) + version;
+    return box("av1C", [
+      firstByte,
+      0,
+      0,
+      0
+    ]);
+  };
+  var soundSampleDescription = (compressionType, track) => box(compressionType, [
+    Array(6).fill(0),
+    // Reserved
+    u16(1),
+    // Data reference index
+    u16(0),
+    // Version
+    u16(0),
+    // Revision level
+    u32(0),
+    // Vendor
+    u16(track.info.numberOfChannels),
+    // Number of channels
+    u16(16),
+    // Sample size (bits)
+    u16(0),
+    // Compression ID
+    u16(0),
+    // Packet size
+    fixed_16_16(track.info.sampleRate)
+    // Sample rate
+  ], [
+    AUDIO_CODEC_TO_CONFIGURATION_BOX[track.info.codec](track)
+  ]);
+  var esds = (track) => {
+    let description = new Uint8Array(track.info.decoderConfig.description);
+    return fullBox("esds", 0, 0, [
+      // https://stackoverflow.com/a/54803118
+      u32(58753152),
+      // TAG(3) = Object Descriptor ([2])
+      u8(32 + description.byteLength),
+      // length of this OD (which includes the next 2 tags)
+      u16(1),
+      // ES_ID = 1
+      u8(0),
+      // flags etc = 0
+      u32(75530368),
+      // TAG(4) = ES Descriptor ([2]) embedded in above OD
+      u8(18 + description.byteLength),
+      // length of this ESD
+      u8(64),
+      // MPEG-4 Audio
+      u8(21),
+      // stream type(6bits)=5 audio, flags(2bits)=1
+      u24(0),
+      // 24bit buffer size
+      u32(130071),
+      // max bitrate
+      u32(130071),
+      // avg bitrate
+      u32(92307584),
+      // TAG(5) = ASC ([2],[3]) embedded in above OD
+      u8(description.byteLength),
+      // length
+      ...description,
+      u32(109084800),
+      // TAG(6)
+      u8(1),
+      // length
+      u8(2)
+      // data
+    ]);
+  };
+  var dOps = (track) => {
+    let preskip = 3840;
+    let gain = 0;
+    const description = track.info.decoderConfig?.description;
+    if (description) {
+      if (description.byteLength < 18) {
+        throw new TypeError("Invalid decoder description provided for Opus; must be at least 18 bytes long.");
+      }
+      const view2 = ArrayBuffer.isView(description) ? new DataView(description.buffer, description.byteOffset, description.byteLength) : new DataView(description);
+      preskip = view2.getUint16(10, true);
+      gain = view2.getInt16(14, true);
+    }
+    return box("dOps", [
+      u8(0),
+      // Version
+      u8(track.info.numberOfChannels),
+      // OutputChannelCount
+      u16(preskip),
+      u32(track.info.sampleRate),
+      // InputSampleRate
+      fixed_8_8(gain),
+      // OutputGain
+      u8(0)
+      // ChannelMappingFamily
+    ]);
+  };
+  var stts = (track) => {
+    return fullBox("stts", 0, 0, [
+      u32(track.timeToSampleTable.length),
+      // Number of entries
+      track.timeToSampleTable.map((x) => [
+        // Time-to-sample table
+        u32(x.sampleCount),
+        // Sample count
+        u32(x.sampleDelta)
+        // Sample duration
+      ])
+    ]);
+  };
+  var stss = (track) => {
+    if (track.samples.every((x) => x.type === "key"))
+      return null;
+    let keySamples = [...track.samples.entries()].filter(([, sample]) => sample.type === "key");
+    return fullBox("stss", 0, 0, [
+      u32(keySamples.length),
+      // Number of entries
+      keySamples.map(([index]) => u32(index + 1))
+      // Sync sample table
+    ]);
+  };
+  var stsc = (track) => {
+    return fullBox("stsc", 0, 0, [
+      u32(track.compactlyCodedChunkTable.length),
+      // Number of entries
+      track.compactlyCodedChunkTable.map((x) => [
+        // Sample-to-chunk table
+        u32(x.firstChunk),
+        // First chunk
+        u32(x.samplesPerChunk),
+        // Samples per chunk
+        u32(1)
+        // Sample description index
+      ])
+    ]);
+  };
+  var stsz = (track) => fullBox("stsz", 0, 0, [
+    u32(0),
+    // Sample size (0 means non-constant size)
+    u32(track.samples.length),
+    // Number of entries
+    track.samples.map((x) => u32(x.size))
+    // Sample size table
+  ]);
+  var stco = (track) => {
+    if (track.finalizedChunks.length > 0 && last(track.finalizedChunks).offset >= 2 ** 32) {
+      return fullBox("co64", 0, 0, [
+        u32(track.finalizedChunks.length),
+        // Number of entries
+        track.finalizedChunks.map((x) => u64(x.offset))
+        // Chunk offset table
+      ]);
+    }
+    return fullBox("stco", 0, 0, [
+      u32(track.finalizedChunks.length),
+      // Number of entries
+      track.finalizedChunks.map((x) => u32(x.offset))
+      // Chunk offset table
+    ]);
+  };
+  var ctts = (track) => {
+    return fullBox("ctts", 0, 0, [
+      u32(track.compositionTimeOffsetTable.length),
+      // Number of entries
+      track.compositionTimeOffsetTable.map((x) => [
+        // Time-to-sample table
+        u32(x.sampleCount),
+        // Sample count
+        u32(x.sampleCompositionTimeOffset)
+        // Sample offset
+      ])
+    ]);
+  };
+  var mvex = (tracks) => {
+    return box("mvex", null, tracks.map(trex));
+  };
+  var trex = (track) => {
+    return fullBox("trex", 0, 0, [
+      u32(track.id),
+      // Track ID
+      u32(1),
+      // Default sample description index
+      u32(0),
+      // Default sample duration
+      u32(0),
+      // Default sample size
+      u32(0)
+      // Default sample flags
+    ]);
+  };
+  var moof = (sequenceNumber, tracks) => {
+    return box("moof", null, [
+      mfhd(sequenceNumber),
+      ...tracks.map(traf)
+    ]);
+  };
+  var mfhd = (sequenceNumber) => {
+    return fullBox("mfhd", 0, 0, [
+      u32(sequenceNumber)
+      // Sequence number
+    ]);
+  };
+  var fragmentSampleFlags = (sample) => {
+    let byte1 = 0;
+    let byte2 = 0;
+    let byte3 = 0;
+    let byte4 = 0;
+    let sampleIsDifferenceSample = sample.type === "delta";
+    byte2 |= +sampleIsDifferenceSample;
+    if (sampleIsDifferenceSample) {
+      byte1 |= 1;
+    } else {
+      byte1 |= 2;
+    }
+    return byte1 << 24 | byte2 << 16 | byte3 << 8 | byte4;
+  };
+  var traf = (track) => {
+    return box("traf", null, [
+      tfhd(track),
+      tfdt(track),
+      trun(track)
+    ]);
+  };
+  var tfhd = (track) => {
+    let tfFlags = 0;
+    tfFlags |= 8;
+    tfFlags |= 16;
+    tfFlags |= 32;
+    tfFlags |= 131072;
+    let referenceSample = track.currentChunk.samples[1] ?? track.currentChunk.samples[0];
+    let referenceSampleInfo = {
+      duration: referenceSample.timescaleUnitsToNextSample,
+      size: referenceSample.size,
+      flags: fragmentSampleFlags(referenceSample)
+    };
+    return fullBox("tfhd", 0, tfFlags, [
+      u32(track.id),
+      // Track ID
+      u32(referenceSampleInfo.duration),
+      // Default sample duration
+      u32(referenceSampleInfo.size),
+      // Default sample size
+      u32(referenceSampleInfo.flags)
+      // Default sample flags
+    ]);
+  };
+  var tfdt = (track) => {
+    return fullBox("tfdt", 1, 0, [
+      u64(intoTimescale(track.currentChunk.startTimestamp, track.timescale))
+      // Base Media Decode Time
+    ]);
+  };
+  var trun = (track) => {
+    let allSampleDurations = track.currentChunk.samples.map((x) => x.timescaleUnitsToNextSample);
+    let allSampleSizes = track.currentChunk.samples.map((x) => x.size);
+    let allSampleFlags = track.currentChunk.samples.map(fragmentSampleFlags);
+    let allSampleCompositionTimeOffsets = track.currentChunk.samples.map((x) => intoTimescale(x.presentationTimestamp - x.decodeTimestamp, track.timescale));
+    let uniqueSampleDurations = new Set(allSampleDurations);
+    let uniqueSampleSizes = new Set(allSampleSizes);
+    let uniqueSampleFlags = new Set(allSampleFlags);
+    let uniqueSampleCompositionTimeOffsets = new Set(allSampleCompositionTimeOffsets);
+    let firstSampleFlagsPresent = uniqueSampleFlags.size === 2 && allSampleFlags[0] !== allSampleFlags[1];
+    let sampleDurationPresent = uniqueSampleDurations.size > 1;
+    let sampleSizePresent = uniqueSampleSizes.size > 1;
+    let sampleFlagsPresent = !firstSampleFlagsPresent && uniqueSampleFlags.size > 1;
+    let sampleCompositionTimeOffsetsPresent = uniqueSampleCompositionTimeOffsets.size > 1 || [...uniqueSampleCompositionTimeOffsets].some((x) => x !== 0);
+    let flags = 0;
+    flags |= 1;
+    flags |= 4 * +firstSampleFlagsPresent;
+    flags |= 256 * +sampleDurationPresent;
+    flags |= 512 * +sampleSizePresent;
+    flags |= 1024 * +sampleFlagsPresent;
+    flags |= 2048 * +sampleCompositionTimeOffsetsPresent;
+    return fullBox("trun", 1, flags, [
+      u32(track.currentChunk.samples.length),
+      // Sample count
+      u32(track.currentChunk.offset - track.currentChunk.moofOffset || 0),
+      // Data offset
+      firstSampleFlagsPresent ? u32(allSampleFlags[0]) : [],
+      track.currentChunk.samples.map((_, i) => [
+        sampleDurationPresent ? u32(allSampleDurations[i]) : [],
+        // Sample duration
+        sampleSizePresent ? u32(allSampleSizes[i]) : [],
+        // Sample size
+        sampleFlagsPresent ? u32(allSampleFlags[i]) : [],
+        // Sample flags
+        // Sample composition time offsets
+        sampleCompositionTimeOffsetsPresent ? i32(allSampleCompositionTimeOffsets[i]) : []
+      ])
+    ]);
+  };
+  var mfra = (tracks) => {
+    return box("mfra", null, [
+      ...tracks.map(tfra),
+      mfro()
+    ]);
+  };
+  var tfra = (track, trackIndex) => {
+    let version = 1;
+    return fullBox("tfra", version, 0, [
+      u32(track.id),
+      // Track ID
+      u32(63),
+      // This specifies that traf number, trun number and sample number are 32-bit ints
+      u32(track.finalizedChunks.length),
+      // Number of entries
+      track.finalizedChunks.map((chunk) => [
+        u64(intoTimescale(chunk.startTimestamp, track.timescale)),
+        // Time
+        u64(chunk.moofOffset),
+        // moof offset
+        u32(trackIndex + 1),
+        // traf number
+        u32(1),
+        // trun number
+        u32(1)
+        // Sample number
+      ])
+    ]);
+  };
+  var mfro = () => {
+    return fullBox("mfro", 0, 0, [
+      // This value needs to be overwritten manually from the outside, where the actual size of the enclosing mfra box
+      // is known
+      u32(0)
+      // Size
+    ]);
+  };
+  var VIDEO_CODEC_TO_BOX_NAME = {
+    "avc": "avc1",
+    "hevc": "hvc1",
+    "vp9": "vp09",
+    "av1": "av01"
+  };
+  var VIDEO_CODEC_TO_CONFIGURATION_BOX = {
+    "avc": avcC,
+    "hevc": hvcC,
+    "vp9": vpcC,
+    "av1": av1C
+  };
+  var AUDIO_CODEC_TO_BOX_NAME = {
+    "aac": "mp4a",
+    "opus": "Opus"
+  };
+  var AUDIO_CODEC_TO_CONFIGURATION_BOX = {
+    "aac": esds,
+    "opus": dOps
+  };
+
+  // src/target.ts
+  var isTarget = Symbol("isTarget");
+  var Target = class {
+  };
+  isTarget;
+  var ArrayBufferTarget = class extends Target {
+    constructor() {
+      super(...arguments);
+      this.buffer = null;
+    }
+  };
+  var StreamTarget = class extends Target {
+    constructor(options) {
+      super();
+      this.options = options;
+      if (typeof options !== "object") {
+        throw new TypeError("StreamTarget requires an options object to be passed to its constructor.");
+      }
+      if (options.onData) {
+        if (typeof options.onData !== "function") {
+          throw new TypeError("options.onData, when provided, must be a function.");
+        }
+        if (options.onData.length < 2) {
+          throw new TypeError(
+            "options.onData, when provided, must be a function that takes in at least two arguments (data and position). Ignoring the position argument, which specifies the byte offset at which the data is to be written, can lead to broken outputs."
+          );
+        }
+      }
+      if (options.chunked !== void 0 && typeof options.chunked !== "boolean") {
+        throw new TypeError("options.chunked, when provided, must be a boolean.");
+      }
+      if (options.chunkSize !== void 0 && (!Number.isInteger(options.chunkSize) || options.chunkSize < 1024)) {
+        throw new TypeError("options.chunkSize, when provided, must be an integer and not smaller than 1024.");
+      }
+    }
+  };
+  var FileSystemWritableFileStreamTarget = class extends Target {
+    constructor(stream, options) {
+      super();
+      this.stream = stream;
+      this.options = options;
+      if (!(stream instanceof FileSystemWritableFileStream)) {
+        throw new TypeError("FileSystemWritableFileStreamTarget requires a FileSystemWritableFileStream instance.");
+      }
+      if (options !== void 0 && typeof options !== "object") {
+        throw new TypeError("FileSystemWritableFileStreamTarget's options, when provided, must be an object.");
+      }
+      if (options) {
+        if (options.chunkSize !== void 0 && (!Number.isInteger(options.chunkSize) || options.chunkSize <= 0)) {
+          throw new TypeError("options.chunkSize, when provided, must be a positive integer");
+        }
+      }
+    }
+  };
+
+  // src/writer.ts
+  var _helper, _helperView;
+  var Writer = class {
+    constructor() {
+      this.pos = 0;
+      __privateAdd(this, _helper, new Uint8Array(8));
+      __privateAdd(this, _helperView, new DataView(__privateGet(this, _helper).buffer));
+      /**
+       * Stores the position from the start of the file to where boxes elements have been written. This is used to
+       * rewrite/edit elements that were already added before, and to measure sizes of things.
+       */
+      this.offsets = /* @__PURE__ */ new WeakMap();
+    }
+    /** Sets the current position for future writes to a new one. */
+    seek(newPos) {
+      this.pos = newPos;
+    }
+    writeU32(value) {
+      __privateGet(this, _helperView).setUint32(0, value, false);
+      this.write(__privateGet(this, _helper).subarray(0, 4));
+    }
+    writeU64(value) {
+      __privateGet(this, _helperView).setUint32(0, Math.floor(value / 2 ** 32), false);
+      __privateGet(this, _helperView).setUint32(4, value, false);
+      this.write(__privateGet(this, _helper).subarray(0, 8));
+    }
+    writeAscii(text) {
+      for (let i = 0; i < text.length; i++) {
+        __privateGet(this, _helperView).setUint8(i % 8, text.charCodeAt(i));
+        if (i % 8 === 7)
+          this.write(__privateGet(this, _helper));
+      }
+      if (text.length % 8 !== 0) {
+        this.write(__privateGet(this, _helper).subarray(0, text.length % 8));
+      }
+    }
+    writeBox(box2) {
+      this.offsets.set(box2, this.pos);
+      if (box2.contents && !box2.children) {
+        this.writeBoxHeader(box2, box2.size ?? box2.contents.byteLength + 8);
+        this.write(box2.contents);
+      } else {
+        let startPos = this.pos;
+        this.writeBoxHeader(box2, 0);
+        if (box2.contents)
+          this.write(box2.contents);
+        if (box2.children) {
+          for (let child of box2.children)
+            if (child)
+              this.writeBox(child);
+        }
+        let endPos = this.pos;
+        let size = box2.size ?? endPos - startPos;
+        this.seek(startPos);
+        this.writeBoxHeader(box2, size);
+        this.seek(endPos);
+      }
+    }
+    writeBoxHeader(box2, size) {
+      this.writeU32(box2.largeSize ? 1 : size);
+      this.writeAscii(box2.type);
+      if (box2.largeSize)
+        this.writeU64(size);
+    }
+    measureBoxHeader(box2) {
+      return 8 + (box2.largeSize ? 8 : 0);
+    }
+    patchBox(box2) {
+      let endPos = this.pos;
+      this.seek(this.offsets.get(box2));
+      this.writeBox(box2);
+      this.seek(endPos);
+    }
+    measureBox(box2) {
+      if (box2.contents && !box2.children) {
+        let headerSize = this.measureBoxHeader(box2);
+        return headerSize + box2.contents.byteLength;
+      } else {
+        let result = this.measureBoxHeader(box2);
+        if (box2.contents)
+          result += box2.contents.byteLength;
+        if (box2.children) {
+          for (let child of box2.children)
+            if (child)
+              result += this.measureBox(child);
+        }
+        return result;
+      }
+    }
+  };
+  _helper = new WeakMap();
+  _helperView = new WeakMap();
+  var _target, _buffer, _bytes, _maxPos, _ensureSize, ensureSize_fn;
+  var ArrayBufferTargetWriter = class extends Writer {
+    constructor(target) {
+      super();
+      __privateAdd(this, _ensureSize);
+      __privateAdd(this, _target, void 0);
+      __privateAdd(this, _buffer, new ArrayBuffer(2 ** 16));
+      __privateAdd(this, _bytes, new Uint8Array(__privateGet(this, _buffer)));
+      __privateAdd(this, _maxPos, 0);
+      __privateSet(this, _target, target);
+    }
+    write(data) {
+      __privateMethod(this, _ensureSize, ensureSize_fn).call(this, this.pos + data.byteLength);
+      __privateGet(this, _bytes).set(data, this.pos);
+      this.pos += data.byteLength;
+      __privateSet(this, _maxPos, Math.max(__privateGet(this, _maxPos), this.pos));
+    }
+    finalize() {
+      __privateMethod(this, _ensureSize, ensureSize_fn).call(this, this.pos);
+      __privateGet(this, _target).buffer = __privateGet(this, _buffer).slice(0, Math.max(__privateGet(this, _maxPos), this.pos));
+    }
+  };
+  _target = new WeakMap();
+  _buffer = new WeakMap();
+  _bytes = new WeakMap();
+  _maxPos = new WeakMap();
+  _ensureSize = new WeakSet();
+  ensureSize_fn = function(size) {
+    let newLength = __privateGet(this, _buffer).byteLength;
+    while (newLength < size)
+      newLength *= 2;
+    if (newLength === __privateGet(this, _buffer).byteLength)
+      return;
+    let newBuffer = new ArrayBuffer(newLength);
+    let newBytes = new Uint8Array(newBuffer);
+    newBytes.set(__privateGet(this, _bytes), 0);
+    __privateSet(this, _buffer, newBuffer);
+    __privateSet(this, _bytes, newBytes);
+  };
+  var DEFAULT_CHUNK_SIZE = 2 ** 24;
+  var MAX_CHUNKS_AT_ONCE = 2;
+  var _target2, _sections, _chunked, _chunkSize, _chunks, _writeDataIntoChunks, writeDataIntoChunks_fn, _insertSectionIntoChunk, insertSectionIntoChunk_fn, _createChunk, createChunk_fn, _flushChunks, flushChunks_fn;
+  var StreamTargetWriter = class extends Writer {
+    constructor(target) {
+      super();
+      __privateAdd(this, _writeDataIntoChunks);
+      __privateAdd(this, _insertSectionIntoChunk);
+      __privateAdd(this, _createChunk);
+      __privateAdd(this, _flushChunks);
+      __privateAdd(this, _target2, void 0);
+      __privateAdd(this, _sections, []);
+      __privateAdd(this, _chunked, void 0);
+      __privateAdd(this, _chunkSize, void 0);
+      /**
+       * The data is divided up into fixed-size chunks, whose contents are first filled in RAM and then flushed out.
+       * A chunk is flushed if all of its contents have been written.
+       */
+      __privateAdd(this, _chunks, []);
+      __privateSet(this, _target2, target);
+      __privateSet(this, _chunked, target.options?.chunked ?? false);
+      __privateSet(this, _chunkSize, target.options?.chunkSize ?? DEFAULT_CHUNK_SIZE);
+    }
+    write(data) {
+      __privateGet(this, _sections).push({
+        data: data.slice(),
+        start: this.pos
+      });
+      this.pos += data.byteLength;
+    }
+    flush() {
+      if (__privateGet(this, _sections).length === 0)
+        return;
+      let chunks = [];
+      let sorted = [...__privateGet(this, _sections)].sort((a, b) => a.start - b.start);
+      chunks.push({
+        start: sorted[0].start,
+        size: sorted[0].data.byteLength
+      });
+      for (let i = 1; i < sorted.length; i++) {
+        let lastChunk = chunks[chunks.length - 1];
+        let section = sorted[i];
+        if (section.start <= lastChunk.start + lastChunk.size) {
+          lastChunk.size = Math.max(lastChunk.size, section.start + section.data.byteLength - lastChunk.start);
+        } else {
+          chunks.push({
+            start: section.start,
+            size: section.data.byteLength
+          });
+        }
+      }
+      for (let chunk of chunks) {
+        chunk.data = new Uint8Array(chunk.size);
+        for (let section of __privateGet(this, _sections)) {
+          if (chunk.start <= section.start && section.start < chunk.start + chunk.size) {
+            chunk.data.set(section.data, section.start - chunk.start);
+          }
+        }
+        if (__privateGet(this, _chunked)) {
+          __privateMethod(this, _writeDataIntoChunks, writeDataIntoChunks_fn).call(this, chunk.data, chunk.start);
+          __privateMethod(this, _flushChunks, flushChunks_fn).call(this);
+        } else {
+          __privateGet(this, _target2).options.onData?.(chunk.data, chunk.start);
+        }
+      }
+      __privateGet(this, _sections).length = 0;
+    }
+    finalize() {
+      if (__privateGet(this, _chunked)) {
+        __privateMethod(this, _flushChunks, flushChunks_fn).call(this, true);
+      }
+    }
+  };
+  _target2 = new WeakMap();
+  _sections = new WeakMap();
+  _chunked = new WeakMap();
+  _chunkSize = new WeakMap();
+  _chunks = new WeakMap();
+  _writeDataIntoChunks = new WeakSet();
+  writeDataIntoChunks_fn = function(data, position) {
+    let chunkIndex = __privateGet(this, _chunks).findIndex((x) => x.start <= position && position < x.start + __privateGet(this, _chunkSize));
+    if (chunkIndex === -1)
+      chunkIndex = __privateMethod(this, _createChunk, createChunk_fn).call(this, position);
+    let chunk = __privateGet(this, _chunks)[chunkIndex];
+    let relativePosition = position - chunk.start;
+    let toWrite = data.subarray(0, Math.min(__privateGet(this, _chunkSize) - relativePosition, data.byteLength));
+    chunk.data.set(toWrite, relativePosition);
+    let section = {
+      start: relativePosition,
+      end: relativePosition + toWrite.byteLength
+    };
+    __privateMethod(this, _insertSectionIntoChunk, insertSectionIntoChunk_fn).call(this, chunk, section);
+    if (chunk.written[0].start === 0 && chunk.written[0].end === __privateGet(this, _chunkSize)) {
+      chunk.shouldFlush = true;
+    }
+    if (__privateGet(this, _chunks).length > MAX_CHUNKS_AT_ONCE) {
+      for (let i = 0; i < __privateGet(this, _chunks).length - 1; i++) {
+        __privateGet(this, _chunks)[i].shouldFlush = true;
+      }
+      __privateMethod(this, _flushChunks, flushChunks_fn).call(this);
+    }
+    if (toWrite.byteLength < data.byteLength) {
+      __privateMethod(this, _writeDataIntoChunks, writeDataIntoChunks_fn).call(this, data.subarray(toWrite.byteLength), position + toWrite.byteLength);
+    }
+  };
+  _insertSectionIntoChunk = new WeakSet();
+  insertSectionIntoChunk_fn = function(chunk, section) {
+    let low = 0;
+    let high = chunk.written.length - 1;
+    let index = -1;
+    while (low <= high) {
+      let mid = Math.floor(low + (high - low + 1) / 2);
+      if (chunk.written[mid].start <= section.start) {
+        low = mid + 1;
+        index = mid;
+      } else {
+        high = mid - 1;
+      }
+    }
+    chunk.written.splice(index + 1, 0, section);
+    if (index === -1 || chunk.written[index].end < section.start)
+      index++;
+    while (index < chunk.written.length - 1 && chunk.written[index].end >= chunk.written[index + 1].start) {
+      chunk.written[index].end = Math.max(chunk.written[index].end, chunk.written[index + 1].end);
+      chunk.written.splice(index + 1, 1);
+    }
+  };
+  _createChunk = new WeakSet();
+  createChunk_fn = function(includesPosition) {
+    let start = Math.floor(includesPosition / __privateGet(this, _chunkSize)) * __privateGet(this, _chunkSize);
+    let chunk = {
+      start,
+      data: new Uint8Array(__privateGet(this, _chunkSize)),
+      written: [],
+      shouldFlush: false
+    };
+    __privateGet(this, _chunks).push(chunk);
+    __privateGet(this, _chunks).sort((a, b) => a.start - b.start);
+    return __privateGet(this, _chunks).indexOf(chunk);
+  };
+  _flushChunks = new WeakSet();
+  flushChunks_fn = function(force = false) {
+    for (let i = 0; i < __privateGet(this, _chunks).length; i++) {
+      let chunk = __privateGet(this, _chunks)[i];
+      if (!chunk.shouldFlush && !force)
+        continue;
+      for (let section of chunk.written) {
+        __privateGet(this, _target2).options.onData?.(
+          chunk.data.subarray(section.start, section.end),
+          chunk.start + section.start
+        );
+      }
+      __privateGet(this, _chunks).splice(i--, 1);
+    }
+  };
+  var FileSystemWritableFileStreamTargetWriter = class extends StreamTargetWriter {
+    constructor(target) {
+      super(new StreamTarget({
+        onData: (data, position) => target.stream.write({
+          type: "write",
+          data,
+          position
+        }),
+        chunked: true,
+        chunkSize: target.options?.chunkSize
+      }));
+    }
+  };
+
+  // src/muxer.ts
+  var GLOBAL_TIMESCALE = 1e3;
+  var SUPPORTED_VIDEO_CODECS = ["avc", "hevc", "vp9", "av1"];
+  var SUPPORTED_AUDIO_CODECS = ["aac", "opus"];
+  var TIMESTAMP_OFFSET = 2082844800;
+  var FIRST_TIMESTAMP_BEHAVIORS = ["strict", "offset", "cross-track-offset"];
+  var _options, _writer, _ftypSize, _mdat, _videoTrack, _audioTrack, _creationTime, _finalizedChunks, _nextFragmentNumber, _videoSampleQueue, _audioSampleQueue, _finalized, _validateOptions, validateOptions_fn, _writeHeader, writeHeader_fn, _computeMoovSizeUpperBound, computeMoovSizeUpperBound_fn, _prepareTracks, prepareTracks_fn, _generateMpeg4AudioSpecificConfig, generateMpeg4AudioSpecificConfig_fn, _createSampleForTrack, createSampleForTrack_fn, _addSampleToTrack, addSampleToTrack_fn, _validateTimestamp, validateTimestamp_fn, _finalizeCurrentChunk, finalizeCurrentChunk_fn, _finalizeFragment, finalizeFragment_fn, _maybeFlushStreamingTargetWriter, maybeFlushStreamingTargetWriter_fn, _ensureNotFinalized, ensureNotFinalized_fn;
+  var Muxer = class {
+    constructor(options) {
+      __privateAdd(this, _validateOptions);
+      __privateAdd(this, _writeHeader);
+      __privateAdd(this, _computeMoovSizeUpperBound);
+      __privateAdd(this, _prepareTracks);
+      // https://wiki.multimedia.cx/index.php/MPEG-4_Audio
+      __privateAdd(this, _generateMpeg4AudioSpecificConfig);
+      __privateAdd(this, _createSampleForTrack);
+      __privateAdd(this, _addSampleToTrack);
+      __privateAdd(this, _validateTimestamp);
+      __privateAdd(this, _finalizeCurrentChunk);
+      __privateAdd(this, _finalizeFragment);
+      __privateAdd(this, _maybeFlushStreamingTargetWriter);
+      __privateAdd(this, _ensureNotFinalized);
+      __privateAdd(this, _options, void 0);
+      __privateAdd(this, _writer, void 0);
+      __privateAdd(this, _ftypSize, void 0);
+      __privateAdd(this, _mdat, void 0);
+      __privateAdd(this, _videoTrack, null);
+      __privateAdd(this, _audioTrack, null);
+      __privateAdd(this, _creationTime, Math.floor(Date.now() / 1e3) + TIMESTAMP_OFFSET);
+      __privateAdd(this, _finalizedChunks, []);
+      // Fields for fragmented MP4:
+      __privateAdd(this, _nextFragmentNumber, 1);
+      __privateAdd(this, _videoSampleQueue, []);
+      __privateAdd(this, _audioSampleQueue, []);
+      __privateAdd(this, _finalized, false);
+      __privateMethod(this, _validateOptions, validateOptions_fn).call(this, options);
+      options.video = deepClone(options.video);
+      options.audio = deepClone(options.audio);
+      options.fastStart = deepClone(options.fastStart);
+      this.target = options.target;
+      __privateSet(this, _options, {
+        firstTimestampBehavior: "strict",
+        ...options
+      });
+      if (options.target instanceof ArrayBufferTarget) {
+        __privateSet(this, _writer, new ArrayBufferTargetWriter(options.target));
+      } else if (options.target instanceof StreamTarget) {
+        __privateSet(this, _writer, new StreamTargetWriter(options.target));
+      } else if (options.target instanceof FileSystemWritableFileStreamTarget) {
+        __privateSet(this, _writer, new FileSystemWritableFileStreamTargetWriter(options.target));
+      } else {
+        throw new Error(`Invalid target: ${options.target}`);
+      }
+      __privateMethod(this, _prepareTracks, prepareTracks_fn).call(this);
+      __privateMethod(this, _writeHeader, writeHeader_fn).call(this);
+    }
+    addVideoChunk(sample, meta, timestamp, compositionTimeOffset) {
+      if (!(sample instanceof EncodedVideoChunk)) {
+        throw new TypeError("addVideoChunk's first argument (sample) must be of type EncodedVideoChunk.");
+      }
+      if (meta && typeof meta !== "object") {
+        throw new TypeError("addVideoChunk's second argument (meta), when provided, must be an object.");
+      }
+      if (timestamp !== void 0 && (!Number.isFinite(timestamp) || timestamp < 0)) {
+        throw new TypeError(
+          "addVideoChunk's third argument (timestamp), when provided, must be a non-negative real number."
+        );
+      }
+      if (compositionTimeOffset !== void 0 && !Number.isFinite(compositionTimeOffset)) {
+        throw new TypeError(
+          "addVideoChunk's fourth argument (compositionTimeOffset), when provided, must be a real number."
+        );
+      }
+      let data = new Uint8Array(sample.byteLength);
+      sample.copyTo(data);
+      this.addVideoChunkRaw(
+        data,
+        sample.type,
+        timestamp ?? sample.timestamp,
+        sample.duration,
+        meta,
+        compositionTimeOffset
+      );
+    }
+    addVideoChunkRaw(data, type, timestamp, duration, meta, compositionTimeOffset) {
+      if (!(data instanceof Uint8Array)) {
+        throw new TypeError("addVideoChunkRaw's first argument (data) must be an instance of Uint8Array.");
+      }
+      if (type !== "key" && type !== "delta") {
+        throw new TypeError("addVideoChunkRaw's second argument (type) must be either 'key' or 'delta'.");
+      }
+      if (!Number.isFinite(timestamp) || timestamp < 0) {
+        throw new TypeError("addVideoChunkRaw's third argument (timestamp) must be a non-negative real number.");
+      }
+      if (!Number.isFinite(duration) || duration < 0) {
+        throw new TypeError("addVideoChunkRaw's fourth argument (duration) must be a non-negative real number.");
+      }
+      if (meta && typeof meta !== "object") {
+        throw new TypeError("addVideoChunkRaw's fifth argument (meta), when provided, must be an object.");
+      }
+      if (compositionTimeOffset !== void 0 && !Number.isFinite(compositionTimeOffset)) {
+        throw new TypeError(
+          "addVideoChunkRaw's sixth argument (compositionTimeOffset), when provided, must be a real number."
+        );
+      }
+      __privateMethod(this, _ensureNotFinalized, ensureNotFinalized_fn).call(this);
+      if (!__privateGet(this, _options).video)
+        throw new Error("No video track declared.");
+      if (typeof __privateGet(this, _options).fastStart === "object" && __privateGet(this, _videoTrack).samples.length === __privateGet(this, _options).fastStart.expectedVideoChunks) {
+        throw new Error(`Cannot add more video chunks than specified in 'fastStart' (${__privateGet(this, _options).fastStart.expectedVideoChunks}).`);
+      }
+      let videoSample = __privateMethod(this, _createSampleForTrack, createSampleForTrack_fn).call(this, __privateGet(this, _videoTrack), data, type, timestamp, duration, meta, compositionTimeOffset);
+      if (__privateGet(this, _options).fastStart === "fragmented" && __privateGet(this, _audioTrack)) {
+        while (__privateGet(this, _audioSampleQueue).length > 0 && __privateGet(this, _audioSampleQueue)[0].decodeTimestamp <= videoSample.decodeTimestamp) {
+          let audioSample = __privateGet(this, _audioSampleQueue).shift();
+          __privateMethod(this, _addSampleToTrack, addSampleToTrack_fn).call(this, __privateGet(this, _audioTrack), audioSample);
+        }
+        if (videoSample.decodeTimestamp <= __privateGet(this, _audioTrack).lastDecodeTimestamp) {
+          __privateMethod(this, _addSampleToTrack, addSampleToTrack_fn).call(this, __privateGet(this, _videoTrack), videoSample);
+        } else {
+          __privateGet(this, _videoSampleQueue).push(videoSample);
+        }
+      } else {
+        __privateMethod(this, _addSampleToTrack, addSampleToTrack_fn).call(this, __privateGet(this, _videoTrack), videoSample);
+      }
+    }
+    addAudioChunk(sample, meta, timestamp) {
+      if (!(sample instanceof EncodedAudioChunk)) {
+        throw new TypeError("addAudioChunk's first argument (sample) must be of type EncodedAudioChunk.");
+      }
+      if (meta && typeof meta !== "object") {
+        throw new TypeError("addAudioChunk's second argument (meta), when provided, must be an object.");
+      }
+      if (timestamp !== void 0 && (!Number.isFinite(timestamp) || timestamp < 0)) {
+        throw new TypeError(
+          "addAudioChunk's third argument (timestamp), when provided, must be a non-negative real number."
+        );
+      }
+      let data = new Uint8Array(sample.byteLength);
+      sample.copyTo(data);
+      this.addAudioChunkRaw(data, sample.type, timestamp ?? sample.timestamp, sample.duration, meta);
+    }
+    addAudioChunkRaw(data, type, timestamp, duration, meta) {
+      if (!(data instanceof Uint8Array)) {
+        throw new TypeError("addAudioChunkRaw's first argument (data) must be an instance of Uint8Array.");
+      }
+      if (type !== "key" && type !== "delta") {
+        throw new TypeError("addAudioChunkRaw's second argument (type) must be either 'key' or 'delta'.");
+      }
+      if (!Number.isFinite(timestamp) || timestamp < 0) {
+        throw new TypeError("addAudioChunkRaw's third argument (timestamp) must be a non-negative real number.");
+      }
+      if (!Number.isFinite(duration) || duration < 0) {
+        throw new TypeError("addAudioChunkRaw's fourth argument (duration) must be a non-negative real number.");
+      }
+      if (meta && typeof meta !== "object") {
+        throw new TypeError("addAudioChunkRaw's fifth argument (meta), when provided, must be an object.");
+      }
+      __privateMethod(this, _ensureNotFinalized, ensureNotFinalized_fn).call(this);
+      if (!__privateGet(this, _options).audio)
+        throw new Error("No audio track declared.");
+      if (typeof __privateGet(this, _options).fastStart === "object" && __privateGet(this, _audioTrack).samples.length === __privateGet(this, _options).fastStart.expectedAudioChunks) {
+        throw new Error(`Cannot add more audio chunks than specified in 'fastStart' (${__privateGet(this, _options).fastStart.expectedAudioChunks}).`);
+      }
+      let audioSample = __privateMethod(this, _createSampleForTrack, createSampleForTrack_fn).call(this, __privateGet(this, _audioTrack), data, type, timestamp, duration, meta);
+      if (__privateGet(this, _options).fastStart === "fragmented" && __privateGet(this, _videoTrack)) {
+        while (__privateGet(this, _videoSampleQueue).length > 0 && __privateGet(this, _videoSampleQueue)[0].decodeTimestamp <= audioSample.decodeTimestamp) {
+          let videoSample = __privateGet(this, _videoSampleQueue).shift();
+          __privateMethod(this, _addSampleToTrack, addSampleToTrack_fn).call(this, __privateGet(this, _videoTrack), videoSample);
+        }
+        if (audioSample.decodeTimestamp <= __privateGet(this, _videoTrack).lastDecodeTimestamp) {
+          __privateMethod(this, _addSampleToTrack, addSampleToTrack_fn).call(this, __privateGet(this, _audioTrack), audioSample);
+        } else {
+          __privateGet(this, _audioSampleQueue).push(audioSample);
+        }
+      } else {
+        __privateMethod(this, _addSampleToTrack, addSampleToTrack_fn).call(this, __privateGet(this, _audioTrack), audioSample);
+      }
+    }
+    /** Finalizes the file, making it ready for use. Must be called after all video and audio chunks have been added. */
+    finalize() {
+      if (__privateGet(this, _finalized)) {
+        throw new Error("Cannot finalize a muxer more than once.");
+      }
+      if (__privateGet(this, _options).fastStart === "fragmented") {
+        for (let videoSample of __privateGet(this, _videoSampleQueue))
+          __privateMethod(this, _addSampleToTrack, addSampleToTrack_fn).call(this, __privateGet(this, _videoTrack), videoSample);
+        for (let audioSample of __privateGet(this, _audioSampleQueue))
+          __privateMethod(this, _addSampleToTrack, addSampleToTrack_fn).call(this, __privateGet(this, _audioTrack), audioSample);
+        __privateMethod(this, _finalizeFragment, finalizeFragment_fn).call(this, false);
+      } else {
+        if (__privateGet(this, _videoTrack))
+          __privateMethod(this, _finalizeCurrentChunk, finalizeCurrentChunk_fn).call(this, __privateGet(this, _videoTrack));
+        if (__privateGet(this, _audioTrack))
+          __privateMethod(this, _finalizeCurrentChunk, finalizeCurrentChunk_fn).call(this, __privateGet(this, _audioTrack));
+      }
+      let tracks = [__privateGet(this, _videoTrack), __privateGet(this, _audioTrack)].filter(Boolean);
+      if (__privateGet(this, _options).fastStart === "in-memory") {
+        let mdatSize;
+        for (let i = 0; i < 2; i++) {
+          let movieBox2 = moov(tracks, __privateGet(this, _creationTime));
+          let movieBoxSize = __privateGet(this, _writer).measureBox(movieBox2);
+          mdatSize = __privateGet(this, _writer).measureBox(__privateGet(this, _mdat));
+          let currentChunkPos = __privateGet(this, _writer).pos + movieBoxSize + mdatSize;
+          for (let chunk of __privateGet(this, _finalizedChunks)) {
+            chunk.offset = currentChunkPos;
+            for (let { data } of chunk.samples) {
+              currentChunkPos += data.byteLength;
+              mdatSize += data.byteLength;
+            }
+          }
+          if (currentChunkPos < 2 ** 32)
+            break;
+          if (mdatSize >= 2 ** 32)
+            __privateGet(this, _mdat).largeSize = true;
+        }
+        let movieBox = moov(tracks, __privateGet(this, _creationTime));
+        __privateGet(this, _writer).writeBox(movieBox);
+        __privateGet(this, _mdat).size = mdatSize;
+        __privateGet(this, _writer).writeBox(__privateGet(this, _mdat));
+        for (let chunk of __privateGet(this, _finalizedChunks)) {
+          for (let sample of chunk.samples) {
+            __privateGet(this, _writer).write(sample.data);
+            sample.data = null;
+          }
+        }
+      } else if (__privateGet(this, _options).fastStart === "fragmented") {
+        let startPos = __privateGet(this, _writer).pos;
+        let mfraBox = mfra(tracks);
+        __privateGet(this, _writer).writeBox(mfraBox);
+        let mfraBoxSize = __privateGet(this, _writer).pos - startPos;
+        __privateGet(this, _writer).seek(__privateGet(this, _writer).pos - 4);
+        __privateGet(this, _writer).writeU32(mfraBoxSize);
+      } else {
+        let mdatPos = __privateGet(this, _writer).offsets.get(__privateGet(this, _mdat));
+        let mdatSize = __privateGet(this, _writer).pos - mdatPos;
+        __privateGet(this, _mdat).size = mdatSize;
+        __privateGet(this, _mdat).largeSize = mdatSize >= 2 ** 32;
+        __privateGet(this, _writer).patchBox(__privateGet(this, _mdat));
+        let movieBox = moov(tracks, __privateGet(this, _creationTime));
+        if (typeof __privateGet(this, _options).fastStart === "object") {
+          __privateGet(this, _writer).seek(__privateGet(this, _ftypSize));
+          __privateGet(this, _writer).writeBox(movieBox);
+          let remainingBytes = mdatPos - __privateGet(this, _writer).pos;
+          __privateGet(this, _writer).writeBox(free(remainingBytes));
+        } else {
+          __privateGet(this, _writer).writeBox(movieBox);
+        }
+      }
+      __privateMethod(this, _maybeFlushStreamingTargetWriter, maybeFlushStreamingTargetWriter_fn).call(this);
+      __privateGet(this, _writer).finalize();
+      __privateSet(this, _finalized, true);
+    }
+  };
+  _options = new WeakMap();
+  _writer = new WeakMap();
+  _ftypSize = new WeakMap();
+  _mdat = new WeakMap();
+  _videoTrack = new WeakMap();
+  _audioTrack = new WeakMap();
+  _creationTime = new WeakMap();
+  _finalizedChunks = new WeakMap();
+  _nextFragmentNumber = new WeakMap();
+  _videoSampleQueue = new WeakMap();
+  _audioSampleQueue = new WeakMap();
+  _finalized = new WeakMap();
+  _validateOptions = new WeakSet();
+  validateOptions_fn = function(options) {
+    if (typeof options !== "object") {
+      throw new TypeError("The muxer requires an options object to be passed to its constructor.");
+    }
+    if (!(options.target instanceof Target)) {
+      throw new TypeError("The target must be provided and an instance of Target.");
+    }
+    if (options.video) {
+      if (!SUPPORTED_VIDEO_CODECS.includes(options.video.codec)) {
+        throw new TypeError(`Unsupported video codec: ${options.video.codec}`);
+      }
+      if (!Number.isInteger(options.video.width) || options.video.width <= 0) {
+        throw new TypeError(`Invalid video width: ${options.video.width}. Must be a positive integer.`);
+      }
+      if (!Number.isInteger(options.video.height) || options.video.height <= 0) {
+        throw new TypeError(`Invalid video height: ${options.video.height}. Must be a positive integer.`);
+      }
+      const videoRotation = options.video.rotation;
+      if (typeof videoRotation === "number" && ![0, 90, 180, 270].includes(videoRotation)) {
+        throw new TypeError(`Invalid video rotation: ${videoRotation}. Has to be 0, 90, 180 or 270.`);
+      } else if (Array.isArray(videoRotation) && (videoRotation.length !== 9 || videoRotation.some((value) => typeof value !== "number"))) {
+        throw new TypeError(`Invalid video transformation matrix: ${videoRotation.join()}`);
+      }
+      if (options.video.frameRate !== void 0 && (!Number.isInteger(options.video.frameRate) || options.video.frameRate <= 0)) {
+        throw new TypeError(
+          `Invalid video frame rate: ${options.video.frameRate}. Must be a positive integer.`
+        );
+      }
+    }
+    if (options.audio) {
+      if (!SUPPORTED_AUDIO_CODECS.includes(options.audio.codec)) {
+        throw new TypeError(`Unsupported audio codec: ${options.audio.codec}`);
+      }
+      if (!Number.isInteger(options.audio.numberOfChannels) || options.audio.numberOfChannels <= 0) {
+        throw new TypeError(
+          `Invalid number of audio channels: ${options.audio.numberOfChannels}. Must be a positive integer.`
+        );
+      }
+      if (!Number.isInteger(options.audio.sampleRate) || options.audio.sampleRate <= 0) {
+        throw new TypeError(
+          `Invalid audio sample rate: ${options.audio.sampleRate}. Must be a positive integer.`
+        );
+      }
+    }
+    if (options.firstTimestampBehavior && !FIRST_TIMESTAMP_BEHAVIORS.includes(options.firstTimestampBehavior)) {
+      throw new TypeError(`Invalid first timestamp behavior: ${options.firstTimestampBehavior}`);
+    }
+    if (typeof options.fastStart === "object") {
+      if (options.video) {
+        if (options.fastStart.expectedVideoChunks === void 0) {
+          throw new TypeError(`'fastStart' is an object but is missing property 'expectedVideoChunks'.`);
+        } else if (!Number.isInteger(options.fastStart.expectedVideoChunks) || options.fastStart.expectedVideoChunks < 0) {
+          throw new TypeError(`'expectedVideoChunks' must be a non-negative integer.`);
+        }
+      }
+      if (options.audio) {
+        if (options.fastStart.expectedAudioChunks === void 0) {
+          throw new TypeError(`'fastStart' is an object but is missing property 'expectedAudioChunks'.`);
+        } else if (!Number.isInteger(options.fastStart.expectedAudioChunks) || options.fastStart.expectedAudioChunks < 0) {
+          throw new TypeError(`'expectedAudioChunks' must be a non-negative integer.`);
+        }
+      }
+    } else if (![false, "in-memory", "fragmented"].includes(options.fastStart)) {
+      throw new TypeError(`'fastStart' option must be false, 'in-memory', 'fragmented' or an object.`);
+    }
+    if (options.minFragmentDuration !== void 0 && (!Number.isFinite(options.minFragmentDuration) || options.minFragmentDuration < 0)) {
+      throw new TypeError(`'minFragmentDuration' must be a non-negative number.`);
+    }
+  };
+  _writeHeader = new WeakSet();
+  writeHeader_fn = function() {
+    __privateGet(this, _writer).writeBox(ftyp({
+      holdsAvc: __privateGet(this, _options).video?.codec === "avc",
+      fragmented: __privateGet(this, _options).fastStart === "fragmented"
+    }));
+    __privateSet(this, _ftypSize, __privateGet(this, _writer).pos);
+    if (__privateGet(this, _options).fastStart === "in-memory") {
+      __privateSet(this, _mdat, mdat(false));
+    } else if (__privateGet(this, _options).fastStart === "fragmented") {
+    } else {
+      if (typeof __privateGet(this, _options).fastStart === "object") {
+        let moovSizeUpperBound = __privateMethod(this, _computeMoovSizeUpperBound, computeMoovSizeUpperBound_fn).call(this);
+        __privateGet(this, _writer).seek(__privateGet(this, _writer).pos + moovSizeUpperBound);
+      }
+      __privateSet(this, _mdat, mdat(true));
+      __privateGet(this, _writer).writeBox(__privateGet(this, _mdat));
+    }
+    __privateMethod(this, _maybeFlushStreamingTargetWriter, maybeFlushStreamingTargetWriter_fn).call(this);
+  };
+  _computeMoovSizeUpperBound = new WeakSet();
+  computeMoovSizeUpperBound_fn = function() {
+    if (typeof __privateGet(this, _options).fastStart !== "object")
+      return;
+    let upperBound = 0;
+    let sampleCounts = [
+      __privateGet(this, _options).fastStart.expectedVideoChunks,
+      __privateGet(this, _options).fastStart.expectedAudioChunks
+    ];
+    for (let n of sampleCounts) {
+      if (!n)
+        continue;
+      upperBound += (4 + 4) * Math.ceil(2 / 3 * n);
+      upperBound += 4 * n;
+      upperBound += (4 + 4 + 4) * Math.ceil(2 / 3 * n);
+      upperBound += 4 * n;
+      upperBound += 8 * n;
+    }
+    upperBound += 4096;
+    return upperBound;
+  };
+  _prepareTracks = new WeakSet();
+  prepareTracks_fn = function() {
+    if (__privateGet(this, _options).video) {
+      __privateSet(this, _videoTrack, {
+        id: 1,
+        info: {
+          type: "video",
+          codec: __privateGet(this, _options).video.codec,
+          width: __privateGet(this, _options).video.width,
+          height: __privateGet(this, _options).video.height,
+          rotation: __privateGet(this, _options).video.rotation ?? 0,
+          decoderConfig: null
+        },
+        // The fallback contains many common frame rates as factors
+        timescale: __privateGet(this, _options).video.frameRate ?? 57600,
+        samples: [],
+        finalizedChunks: [],
+        currentChunk: null,
+        firstDecodeTimestamp: void 0,
+        lastDecodeTimestamp: -1,
+        timeToSampleTable: [],
+        compositionTimeOffsetTable: [],
+        lastTimescaleUnits: null,
+        lastSample: null,
+        compactlyCodedChunkTable: []
+      });
+    }
+    if (__privateGet(this, _options).audio) {
+      __privateSet(this, _audioTrack, {
+        id: __privateGet(this, _options).video ? 2 : 1,
+        info: {
+          type: "audio",
+          codec: __privateGet(this, _options).audio.codec,
+          numberOfChannels: __privateGet(this, _options).audio.numberOfChannels,
+          sampleRate: __privateGet(this, _options).audio.sampleRate,
+          decoderConfig: null
+        },
+        timescale: __privateGet(this, _options).audio.sampleRate,
+        samples: [],
+        finalizedChunks: [],
+        currentChunk: null,
+        firstDecodeTimestamp: void 0,
+        lastDecodeTimestamp: -1,
+        timeToSampleTable: [],
+        compositionTimeOffsetTable: [],
+        lastTimescaleUnits: null,
+        lastSample: null,
+        compactlyCodedChunkTable: []
+      });
+      if (__privateGet(this, _options).audio.codec === "aac") {
+        let guessedCodecPrivate = __privateMethod(this, _generateMpeg4AudioSpecificConfig, generateMpeg4AudioSpecificConfig_fn).call(
+          this,
+          2,
+          // Object type for AAC-LC, since it's the most common
+          __privateGet(this, _options).audio.sampleRate,
+          __privateGet(this, _options).audio.numberOfChannels
+        );
+        __privateGet(this, _audioTrack).info.decoderConfig = {
+          codec: __privateGet(this, _options).audio.codec,
+          description: guessedCodecPrivate,
+          numberOfChannels: __privateGet(this, _options).audio.numberOfChannels,
+          sampleRate: __privateGet(this, _options).audio.sampleRate
+        };
+      }
+    }
+  };
+  _generateMpeg4AudioSpecificConfig = new WeakSet();
+  generateMpeg4AudioSpecificConfig_fn = function(objectType, sampleRate, numberOfChannels) {
+    let frequencyIndices = [96e3, 88200, 64e3, 48e3, 44100, 32e3, 24e3, 22050, 16e3, 12e3, 11025, 8e3, 7350];
+    let frequencyIndex = frequencyIndices.indexOf(sampleRate);
+    let channelConfig = numberOfChannels;
+    let configBits = "";
+    configBits += objectType.toString(2).padStart(5, "0");
+    configBits += frequencyIndex.toString(2).padStart(4, "0");
+    if (frequencyIndex === 15)
+      configBits += sampleRate.toString(2).padStart(24, "0");
+    configBits += channelConfig.toString(2).padStart(4, "0");
+    let paddingLength = Math.ceil(configBits.length / 8) * 8;
+    configBits = configBits.padEnd(paddingLength, "0");
+    let configBytes = new Uint8Array(configBits.length / 8);
+    for (let i = 0; i < configBits.length; i += 8) {
+      configBytes[i / 8] = parseInt(configBits.slice(i, i + 8), 2);
+    }
+    return configBytes;
+  };
+  _createSampleForTrack = new WeakSet();
+  createSampleForTrack_fn = function(track, data, type, timestamp, duration, meta, compositionTimeOffset) {
+    let presentationTimestampInSeconds = timestamp / 1e6;
+    let decodeTimestampInSeconds = (timestamp - (compositionTimeOffset ?? 0)) / 1e6;
+    let durationInSeconds = duration / 1e6;
+    let adjusted = __privateMethod(this, _validateTimestamp, validateTimestamp_fn).call(this, presentationTimestampInSeconds, decodeTimestampInSeconds, track);
+    presentationTimestampInSeconds = adjusted.presentationTimestamp;
+    decodeTimestampInSeconds = adjusted.decodeTimestamp;
+    if (meta?.decoderConfig) {
+      if (track.info.decoderConfig === null) {
+        track.info.decoderConfig = meta.decoderConfig;
+      } else {
+        Object.assign(track.info.decoderConfig, meta.decoderConfig);
+      }
+    }
+    let sample = {
+      presentationTimestamp: presentationTimestampInSeconds,
+      decodeTimestamp: decodeTimestampInSeconds,
+      duration: durationInSeconds,
+      data,
+      size: data.byteLength,
+      type,
+      // Will be refined once the next sample comes in
+      timescaleUnitsToNextSample: intoTimescale(durationInSeconds, track.timescale)
+    };
+    return sample;
+  };
+  _addSampleToTrack = new WeakSet();
+  addSampleToTrack_fn = function(track, sample) {
+    if (__privateGet(this, _options).fastStart !== "fragmented") {
+      track.samples.push(sample);
+    }
+    const sampleCompositionTimeOffset = intoTimescale(sample.presentationTimestamp - sample.decodeTimestamp, track.timescale);
+    if (track.lastTimescaleUnits !== null) {
+      let timescaleUnits = intoTimescale(sample.decodeTimestamp, track.timescale, false);
+      let delta = Math.round(timescaleUnits - track.lastTimescaleUnits);
+      track.lastTimescaleUnits += delta;
+      track.lastSample.timescaleUnitsToNextSample = delta;
+      if (__privateGet(this, _options).fastStart !== "fragmented") {
+        let lastTableEntry = last(track.timeToSampleTable);
+        if (lastTableEntry.sampleCount === 1) {
+          lastTableEntry.sampleDelta = delta;
+          lastTableEntry.sampleCount++;
+        } else if (lastTableEntry.sampleDelta === delta) {
+          lastTableEntry.sampleCount++;
+        } else {
+          lastTableEntry.sampleCount--;
+          track.timeToSampleTable.push({
+            sampleCount: 2,
+            sampleDelta: delta
+          });
+        }
+        const lastCompositionTimeOffsetTableEntry = last(track.compositionTimeOffsetTable);
+        if (lastCompositionTimeOffsetTableEntry.sampleCompositionTimeOffset === sampleCompositionTimeOffset) {
+          lastCompositionTimeOffsetTableEntry.sampleCount++;
+        } else {
+          track.compositionTimeOffsetTable.push({
+            sampleCount: 1,
+            sampleCompositionTimeOffset
+          });
+        }
+      }
+    } else {
+      track.lastTimescaleUnits = 0;
+      if (__privateGet(this, _options).fastStart !== "fragmented") {
+        track.timeToSampleTable.push({
+          sampleCount: 1,
+          sampleDelta: intoTimescale(sample.duration, track.timescale)
+        });
+        track.compositionTimeOffsetTable.push({
+          sampleCount: 1,
+          sampleCompositionTimeOffset
+        });
+      }
+    }
+    track.lastSample = sample;
+    let beginNewChunk = false;
+    if (!track.currentChunk) {
+      beginNewChunk = true;
+    } else {
+      let currentChunkDuration = sample.presentationTimestamp - track.currentChunk.startTimestamp;
+      if (__privateGet(this, _options).fastStart === "fragmented") {
+        let mostImportantTrack = __privateGet(this, _videoTrack) ?? __privateGet(this, _audioTrack);
+        const chunkDuration = __privateGet(this, _options).minFragmentDuration ?? 1;
+        if (track === mostImportantTrack && sample.type === "key" && currentChunkDuration >= chunkDuration) {
+          beginNewChunk = true;
+          __privateMethod(this, _finalizeFragment, finalizeFragment_fn).call(this);
+        }
+      } else {
+        beginNewChunk = currentChunkDuration >= 0.5;
+      }
+    }
+    if (beginNewChunk) {
+      if (track.currentChunk) {
+        __privateMethod(this, _finalizeCurrentChunk, finalizeCurrentChunk_fn).call(this, track);
+      }
+      track.currentChunk = {
+        startTimestamp: sample.presentationTimestamp,
+        samples: []
+      };
+    }
+    track.currentChunk.samples.push(sample);
+  };
+  _validateTimestamp = new WeakSet();
+  validateTimestamp_fn = function(presentationTimestamp, decodeTimestamp, track) {
+    const strictTimestampBehavior = __privateGet(this, _options).firstTimestampBehavior === "strict";
+    const noLastDecodeTimestamp = track.lastDecodeTimestamp === -1;
+    const timestampNonZero = decodeTimestamp !== 0;
+    if (strictTimestampBehavior && noLastDecodeTimestamp && timestampNonZero) {
+      throw new Error(
+        `The first chunk for your media track must have a timestamp of 0 (received DTS=${decodeTimestamp}).Non-zero first timestamps are often caused by directly piping frames or audio data from a MediaStreamTrack into the encoder. Their timestamps are typically relative to the age of thedocument, which is probably what you want.
+
+If you want to offset all timestamps of a track such that the first one is zero, set firstTimestampBehavior: 'offset' in the options.
+`
+      );
+    } else if (__privateGet(this, _options).firstTimestampBehavior === "offset" || __privateGet(this, _options).firstTimestampBehavior === "cross-track-offset") {
+      if (track.firstDecodeTimestamp === void 0) {
+        track.firstDecodeTimestamp = decodeTimestamp;
+      }
+      let baseDecodeTimestamp;
+      if (__privateGet(this, _options).firstTimestampBehavior === "offset") {
+        baseDecodeTimestamp = track.firstDecodeTimestamp;
+      } else {
+        baseDecodeTimestamp = Math.min(
+          __privateGet(this, _videoTrack)?.firstDecodeTimestamp ?? Infinity,
+          __privateGet(this, _audioTrack)?.firstDecodeTimestamp ?? Infinity
+        );
+      }
+      decodeTimestamp -= baseDecodeTimestamp;
+      presentationTimestamp -= baseDecodeTimestamp;
+    }
+    if (decodeTimestamp < track.lastDecodeTimestamp) {
+      throw new Error(
+        `Timestamps must be monotonically increasing (DTS went from ${track.lastDecodeTimestamp * 1e6} to ${decodeTimestamp * 1e6}).`
+      );
+    }
+    track.lastDecodeTimestamp = decodeTimestamp;
+    return { presentationTimestamp, decodeTimestamp };
+  };
+  _finalizeCurrentChunk = new WeakSet();
+  finalizeCurrentChunk_fn = function(track) {
+    if (__privateGet(this, _options).fastStart === "fragmented") {
+      throw new Error("Can't finalize individual chunks if 'fastStart' is set to 'fragmented'.");
+    }
+    if (!track.currentChunk)
+      return;
+    track.finalizedChunks.push(track.currentChunk);
+    __privateGet(this, _finalizedChunks).push(track.currentChunk);
+    if (track.compactlyCodedChunkTable.length === 0 || last(track.compactlyCodedChunkTable).samplesPerChunk !== track.currentChunk.samples.length) {
+      track.compactlyCodedChunkTable.push({
+        firstChunk: track.finalizedChunks.length,
+        // 1-indexed
+        samplesPerChunk: track.currentChunk.samples.length
+      });
+    }
+    if (__privateGet(this, _options).fastStart === "in-memory") {
+      track.currentChunk.offset = 0;
+      return;
+    }
+    track.currentChunk.offset = __privateGet(this, _writer).pos;
+    for (let sample of track.currentChunk.samples) {
+      __privateGet(this, _writer).write(sample.data);
+      sample.data = null;
+    }
+    __privateMethod(this, _maybeFlushStreamingTargetWriter, maybeFlushStreamingTargetWriter_fn).call(this);
+  };
+  _finalizeFragment = new WeakSet();
+  finalizeFragment_fn = function(flushStreamingWriter = true) {
+    if (__privateGet(this, _options).fastStart !== "fragmented") {
+      throw new Error("Can't finalize a fragment unless 'fastStart' is set to 'fragmented'.");
+    }
+    let tracks = [__privateGet(this, _videoTrack), __privateGet(this, _audioTrack)].filter((track) => track && track.currentChunk);
+    if (tracks.length === 0)
+      return;
+    let fragmentNumber = __privateWrapper(this, _nextFragmentNumber)._++;
+    if (fragmentNumber === 1) {
+      let movieBox = moov(tracks, __privateGet(this, _creationTime), true);
+      __privateGet(this, _writer).writeBox(movieBox);
+    }
+    let moofOffset = __privateGet(this, _writer).pos;
+    let moofBox = moof(fragmentNumber, tracks);
+    __privateGet(this, _writer).writeBox(moofBox);
+    {
+      let mdatBox = mdat(false);
+      let totalTrackSampleSize = 0;
+      for (let track of tracks) {
+        for (let sample of track.currentChunk.samples) {
+          totalTrackSampleSize += sample.size;
+        }
+      }
+      let mdatSize = __privateGet(this, _writer).measureBox(mdatBox) + totalTrackSampleSize;
+      if (mdatSize >= 2 ** 32) {
+        mdatBox.largeSize = true;
+        mdatSize = __privateGet(this, _writer).measureBox(mdatBox) + totalTrackSampleSize;
+      }
+      mdatBox.size = mdatSize;
+      __privateGet(this, _writer).writeBox(mdatBox);
+    }
+    for (let track of tracks) {
+      track.currentChunk.offset = __privateGet(this, _writer).pos;
+      track.currentChunk.moofOffset = moofOffset;
+      for (let sample of track.currentChunk.samples) {
+        __privateGet(this, _writer).write(sample.data);
+        sample.data = null;
+      }
+    }
+    let endPos = __privateGet(this, _writer).pos;
+    __privateGet(this, _writer).seek(__privateGet(this, _writer).offsets.get(moofBox));
+    let newMoofBox = moof(fragmentNumber, tracks);
+    __privateGet(this, _writer).writeBox(newMoofBox);
+    __privateGet(this, _writer).seek(endPos);
+    for (let track of tracks) {
+      track.finalizedChunks.push(track.currentChunk);
+      __privateGet(this, _finalizedChunks).push(track.currentChunk);
+      track.currentChunk = null;
+    }
+    if (flushStreamingWriter) {
+      __privateMethod(this, _maybeFlushStreamingTargetWriter, maybeFlushStreamingTargetWriter_fn).call(this);
+    }
+  };
+  _maybeFlushStreamingTargetWriter = new WeakSet();
+  maybeFlushStreamingTargetWriter_fn = function() {
+    if (__privateGet(this, _writer) instanceof StreamTargetWriter) {
+      __privateGet(this, _writer).flush();
+    }
+  };
+  _ensureNotFinalized = new WeakSet();
+  ensureNotFinalized_fn = function() {
+    if (__privateGet(this, _finalized)) {
+      throw new Error("Cannot add new video or audio chunks after the file has been finalized.");
+    }
+  };
+  return __toCommonJS(src_exports);
+})();
+if (typeof module === "object" && typeof module.exports === "object") Object.assign(module.exports, Mp4Muxer)
+
+</script>
+
+<script>
+(() => {
+  const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+  const elMenu=document.getElementById('menu'), elSettings=document.getElementById('settings'),
+        elResult=document.getElementById('result'), elHud=document.getElementById('hud'),
+        elQuestion=document.getElementById('question'), elCredit=document.getElementById('credit'),
+        elMute=document.getElementById('mute');
+  const ringsLeftEl=document.getElementById('ringsLeft'), timerEl=document.getElementById('timer'),
+        ballsCountEl=document.getElementById('ballsCount'), ballsChip=document.getElementById('ballsChip');
+
+  // ---- EVENT DEFINITIONS with per-event config ----
+  const EVENTS=[
+    {id:'grow',   emoji:'🔵',name:'Growth',    desc:'ball grows on every hit',
+     params:[
+       {key:'growFactor', label:'Growth per hit', min:101,max:120,val:104, fmt:v=>'+'+(v-100)+'%'},
+       {key:'growMax',    label:'Max size', min:10,max:100,val:40, fmt:v=>v+'px'},
+     ]},
+    {id:'shrink', emoji:'🔹',name:'Shrink',    desc:'ball shrinks on hit',
+     params:[
+       {key:'shrinkFactor',label:'Shrink per hit', min:80,max:99,val:97, fmt:v=>'-'+(100-v)+'%'},
+       {key:'shrinkFloor', label:'Min size',   min:2,max:20,val:4,  fmt:v=>v+'px'},
+     ]},
+    {id:'speed',  emoji:'⚡',name:'Speed up', desc:'+speed on every hit',
+     params:[
+       {key:'speedMult',  label:'Acceleration',   min:101,max:130,val:105, fmt:v=>'×'+(v/100).toFixed(2)},
+       {key:'speedCap',   label:'Max speed', min:5,max:40,val:18, fmt:v=>v+''},
+     ]},
+    {id:'rainbow',emoji:'🌈',name:'Rainbow',  desc:'ball changes color',
+     params:[
+       {key:'rainbowStep', label:'Hue step', min:5,max:120,val:38, fmt:v=>v+'°'},
+     ]},
+    {id:'shake',  emoji:'📳',name:'Shake',    desc:'screen shakes',
+     params:[
+       {key:'shakeAmp',   label:'Amplitude',   min:2,max:30,val:9,   fmt:v=>v+'px'},
+       {key:'shakeFade',  label:'Decay',   min:50,max:99,val:86, fmt:v=>(v/100).toFixed(2)},
+     ]},
+    {id:'slowmo', emoji:'🐢',name:'Slow-mo',  desc:'briefly slows time',
+     params:[
+       {key:'slowmoDur',  label:'Duration',min:5,max:100,val:22,  fmt:v=>(v/100).toFixed(2)+'s'},
+       {key:'slowmoTS',   label:'Time scale',min:10,max:80,val:40, fmt:v=>(v/100).toFixed(2)+'×'},
+     ]},
+    {id:'burst',  emoji:'✨',name:'Sparks',   desc:'particle burst on hit',
+     params:[
+       {key:'burstCount', label:'Particles',  min:4,max:40,val:10,  fmt:v=>v+''},
+       {key:'burstSpeed', label:'Speed',    min:1,max:12,val:4,   fmt:v=>v+''},
+     ]},
+    {id:'trail',  emoji:'☄️',name:'Long trail',desc:'trail gets longer',
+     params:[
+       {key:'trailStep',  label:'Growth per hit',min:1,max:10,val:3,   fmt:v=>'+'+v},
+       {key:'trailCap',   label:'Max length', min:20,max:120,val:70, fmt:v=>v+''},
+     ]},
+    {id:'gravflip',emoji:'🔄',name:'Anti-grav',desc:'occasional gravity flip',
+     params:[
+       {key:'gravFlipChance',label:'Chance',     min:1,max:100,val:22,  fmt:v=>v+'%'},
+     ]},
+    {id:'pitch',  emoji:'🎵',name:'Note up',  desc:'synth note on every hit',
+     params:[
+       {key:'pitchVol',   label:'Volume',   min:1,max:40,val:20,  fmt:v=>(v/100).toFixed(2)},
+       {key:'pitchDur',   label:'Duration',min:3,max:30,val:13,  fmt:v=>(v/100).toFixed(2)+'s'},
+     ],
+     chips:[
+       {key:'pitchType',  label:'Wave type',   options:['sine','triangle','square','sawtooth'], val:'triangle',
+        labels:['Sine','Triangle','Square','Sawtooth']},
+     ]},
+    {id:'pulse',  emoji:'💫',name:'Ring pulse',desc:'rings flash on hit',
+     params:[
+       {key:'pulseIntensity',label:'Intensity',min:20,max:100,val:60, fmt:v=>(v/100).toFixed(2)},
+       {key:'pulseFade',  label:'Decay',   min:2,max:10,val:4,   fmt:v=>(v/100).toFixed(2)},
+     ]},
+    {id:'split',  emoji:'➗',name:'Split',    desc:'chance to spawn a new ball',
+     params:[
+       {key:'splitChance', label:'Chance',       min:1,max:100,val:40,  fmt:v=>v+'%'},
+       {key:'splitSizeRatio',label:'Clone size',min:50,max:99,val:85, fmt:v=>v+'%'},
+       {key:'splitMaxBalls', label:'Max balls',min:2,max:16,val:16, fmt:v=>v+''},
+     ]},
+    {id:'music',  emoji:'🎶',name:'Music',    desc:'track plays briefly on hit',
+     params:[
+       {key:'musicBurstDur',label:'Burst duration',min:1,max:40,val:6, fmt:v=>(v/10).toFixed(1)+'s'},
+     ]},
+    {id:'ringShatter',emoji:'💥',name:'Ring shatter',desc:'ring explodes into shards',
+     params:[
+       {key:'shardCount', label:'Shard count',     min:6,max:40,val:18, fmt:v=>v+''},
+       {key:'fadeSpeed',  label:'Fade speed',  min:2,max:30,val:9,  fmt:v=>(v/100).toFixed(2)},
+     ]},
+  ];
+
+  const RING_CURVES=[
+    {id:'linear',name:'Uniform',fn:t=>t},
+    {id:'inner',name:'Denser center',fn:t=>t*t},
+    {id:'outer',name:'Denser outside',fn:t=>Math.sqrt(t)},
+    {id:'exp',name:'Exponential',fn:t=>(Math.exp(2.2*t)-1)/(Math.exp(2.2)-1)},
+    {id:'scurve',name:'S-curve',fn:t=>t*t*(3-2*t)},
+  ];
+
+  // Build default eventCfg from EVENTS params
+  const eventCfg={};
+  EVENTS.forEach(ev=>{
+    eventCfg[ev.id]={};
+    (ev.params||[]).forEach(p=>{ eventCfg[ev.id][p.key]=p.val; });
+    (ev.chips||[]).forEach(c=>{ eventCfg[ev.id][c.key]=c.val; });
+  });
+
+  const cfg={rings:14,spin:0.010,gap:44*Math.PI/180,ringCurve:'linear',
+             bgMusic:false,musicDur:0.6,ballGrowRate:0,shrinkOnHit:0,
+             ringGradient:false,ringRainbow:false,hardMode:false,watermark:'Ukipap',events:{},ec:eventCfg,
+             syncDirs:false,varVel:false,reverseDirOnHit:false,
+             countdown:false,countdownColor:'#ffd23f',countdownDur:60,cdShowText:true,cdCustomText:'',
+             autoRec:false,autoRecDur:10,rejectBugs:true,
+             customHit:false,hitVol:0.8,
+             spinTransfer:false,spinTransferPct:20,
+             visualSqueeze:false,squeezeAmt:4,squeezeRec:0.20,
+             timeDrift:false,timeDriftSpeed:0.5,timeDriftMin:30,
+             overlayText:false,overlayTextStr:'',overlayTextPos:'top',
+             fileIdx:1,
+             chaosSpeed:3.5, chaosDeviation:55, gravity:0.25,
+             ringCounter:false,
+           };
+  EVENTS.forEach(e=>cfg.events[e.id]=false);
+  const SCALE=[330,370,415,440,494,554,587,659,740];
+
+  // ---- ENDLESS MODE constants/state ----
+  const ENDLESS_COUNT=100;       // rings spawned at start (most off-screen)
+  const ENDLESS_RAINBOW_STEP=34; // °/ring in rainbow mode — big jumps = vivid, distinct colors
+  const ENDLESS_GRAD_STEP=13;    // °/ring in gradient mode — small steps = smooth color shift
+  const ENDLESS={baseR:0,spacing:0,visibleMax:0,
+    // ALL rings contract inward at this ONE constant speed:
+    speedFactor:0.8};            // speed in (spacings / second). 0.8 ≈ one ring-gap per 1.25s.
+                                 //   LOWER = slower/gentler for every ring, HIGHER = faster.
+  let passedCount=0;             // rings the ball has passed (shown by the counter)
+
+  // ---------- synth ----------
+  let audioCtx=null, muted=false;
+  let masterGain=null;     // общая шина: динамики + запись
+  let recordDest=null;     // приёмник аудио для MediaRecorder
+  let musicSrcNode=null;   // источник из musicEl, заведённый в граф
+
+  // создать/получить AudioContext и аудиограф для записи
+  function ensureAudio(){
+    if(!audioCtx){
+      try{audioCtx=new(window.AudioContext||window.webkitAudioContext)({sampleRate:48000,latencyHint:'interactive'});}
+      catch(e){ try{audioCtx=new(window.AudioContext||window.webkitAudioContext)();}catch(e2){return null;} }
+    }
+    if(audioCtx.state==='suspended'){ audioCtx.resume().catch(()=>{}); }
+    if(!masterGain){
+      masterGain=audioCtx.createGain();
+      masterGain.gain.value=1;
+      masterGain.connect(audioCtx.destination);          // -> в динамики
+      try{
+        recordDest=audioCtx.createMediaStreamDestination();
+        masterGain.connect(recordDest);                  // -> в запись
+      }catch(e){recordDest=null;}
+    }
+    return audioCtx;
+  }
+
+  // завести импортированную музыку в общий аудиограф (один раз на элемент)
+  function connectMusic(){
+    if(!musicEl) return;
+    if(!ensureAudio()) return;
+    if(musicEl._wired) return;
+    try{
+      musicSrcNode=audioCtx.createMediaElementSource(musicEl);
+      musicSrcNode.connect(masterGain);
+      musicEl._wired=true;
+    }catch(e){ /* уже подключён или недоступен */ }
+  }
+
+  function blip(freq,dur=0.07,type='sine',vol=0.16){
+    if(renderMode){ renderAudioLog.push({t:elapsed,kind:'blip',freq,dur,type,vol}); return; }
+    if(muted) return;
+    if(!ensureAudio()) return;
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=type;o.frequency.value=freq;o.connect(g);g.connect(masterGain);
+    const t=audioCtx.currentTime;g.gain.setValueAtTime(vol,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.start(t);o.stop(t+dur);
+    o.onended=()=>{ try{o.disconnect();g.disconnect();}catch(e){} };   // освободить ноду
+  }
+  // ---------- custom collision sound ----------
+  function decodeHit(){
+    if(!hitRawBuf) return;
+    if(!ensureAudio()) return;
+    const copy=hitRawBuf.slice(0);   // decodeAudioData detaches the buffer
+    audioCtx.decodeAudioData(copy).then(b=>{hitBuffer=b;}).catch(e=>{console.warn('decode hit sound failed',e);});
+  }
+  function playHitSound(){
+    if(renderMode){ renderAudioLog.push({t:elapsed,kind:'hit',vol:(cfg.hitVol!=null?cfg.hitVol:0.8)}); return; }
+    if(muted||!hitBuffer) return;
+    if(!ensureAudio()) return;
+    try{
+      const src=audioCtx.createBufferSource();src.buffer=hitBuffer;
+      const g=audioCtx.createGain();g.gain.value=(cfg.hitVol!=null?cfg.hitVol:0.8);
+      src.connect(g);g.connect(masterGain);src.start();   // routed through masterGain -> also captured in recording
+      src.onended=()=>{ try{src.disconnect();g.disconnect();}catch(e){} };   // освободить ноду после проигрыша
+    }catch(e){}
+  }
+  // ---------- toast ----------
+  function toast(msg){
+    const t=document.getElementById('toast');if(!t)return;
+    t.textContent=msg;t.classList.add('show');
+    clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2400);
+  }
+  // ---------- imported music ----------
+  let musicEl=null, musicTimer=null, musicBuffer=null;
+  function stopMusic(){if(musicTimer){clearTimeout(musicTimer);musicTimer=null;}if(musicEl)try{musicEl.pause();}catch(e){}}
+  function musicBurst(dur){
+    if(renderMode){ renderAudioLog.push({t:elapsed,kind:'music',dur}); return; }
+    if(!musicEl)return;
+    connectMusic();
+    if(musicTimer)clearTimeout(musicTimer);
+    try{if(musicEl.paused)musicEl.play().catch(()=>{});}catch(e){}
+    musicTimer=setTimeout(()=>{try{musicEl.pause();}catch(e){}},dur*1000);
+  }
+
+  // ---------- sizing ----------
+  let W=0,H=0,cx=0,cy=0,dpr=1,maxBallR=40;
+  function resize(){
+    if(endlessMode){
+      // FULLSCREEN: read the true viewport directly (no layout/flex guesswork).
+      // Buffer aspect == viewport aspect => rings stay perfectly circular and centered.
+      const cssW=Math.max(1,window.innerWidth), cssH=Math.max(1,window.innerHeight);
+      W=cssW; H=cssH;                                   // drawing/physics space = CSS pixels
+      const targetMin=1440;
+      const scale=Math.max(1, targetMin/Math.min(cssW,cssH));  // high-res: short side ~1440px
+      canvas.width =Math.round(cssW*scale/2)*2;          // even dims for the encoder
+      canvas.height=Math.round(cssH*scale/2)*2;
+      ctx.setTransform(canvas.width/cssW,0,0,canvas.height/cssH,0,0);
+    } else {
+      dpr=Math.min(window.devicePixelRatio||1,2);
+      const r=canvas.getBoundingClientRect();W=r.width;H=r.height;
+      canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+    }
+    cx=W/2;cy=H/2;maxBallR=Math.min(W,H)*0.16;
+  }
+  window.addEventListener('resize',resize);
+
+  // ---------- state ----------
+  let state='menu', rings=[], balls=[], particles=[], shards=[];
+  let startTime=0,elapsed=0,bounces=0,totalBalls=1;
+  // --- offline render state (детерминированная запись клипа) ---
+  let renderMode=false, rendering=false, renderEnded=false;
+  let renderAudioLog=[], renderMusicBg=false;
+  let slowmoTimer=0,shake=0,trailMax=16,pitchIdx=-1,raf=null;
+  let paused=false, pausedAt=0, pausedElapsed=0;
+  let autoRecTimer=null;
+  // ---- ФИКС-ШАГ СИМУЛЯЦИИ (главное лекарство от дёрганки) -------------------
+  // Раньше физика шагала на переменный dt (15–18 мс джиттер), а кадры в видео
+  // подавались вручную по настенным часам -> межкадровые промежутки скакали
+  // 2..81 мс, средний fps проседал, а звук (реальное время) и видео (ручная
+  // подача) расходились по длине. Теперь мир ВСЕГДА шагает ровно на 1/60 c:
+  //   • каждый кадр продвигает сцену на одинаковую дельту  -> движение ровное;
+  //   • accumulator держит средний темп строго в реальном времени -> длина
+  //     видео == длине звука, ничего не уезжает;
+  //   • кадры в рекордер отдаёт сам браузер на ровной частоте (captureStream(fps)),
+  //     никакой ручной requestFrame-эквилибристики -> стабильный CFR.
+  const FIXED_FPS=60, FIXED_DT=1/FIXED_FPS;  // шаг физики, секунды
+  const MAX_STEPS=5;                          // потолок догоняющих шагов (анти «спираль смерти»)
+  let dtScale=1, dtSec=FIXED_DT;              // при фикс-шаге всегда 1 и 1/60
+  let acc=0, lastT=0;                          // накопитель реального времени
+  let bgWorker=null, useWorkerDrive=false; // фоновый драйвер цикла при свёрнутом окне
+  let wakeLock=null;                           // экран не гаснет во время записи
+  const CAPTURE_FPS=60;                        // частота записи: 60 = плавно как сама игра
+  let recRejected=false;                      // bad-take flag -> discard recording
+  let hitBuffer=null, hitRawBuf=null;         // custom collision sound
+  let dirHandle=null;                         // chosen save folder (File System Access)
+  let endlessMode=false;                      // ∞ endless mode: fullscreen high-res + infinite inward-flowing rings
+  let endlessSpawnIdx=0;                       // ∞ monotonic ring counter — stable rainbow/gradient hue source
+
+  function newBall(x,y,vx,vy,r,hue,colored){return {x,y,vx,vy,r,trail:[],hue:hue||190,colored:!!colored,enteringRing:false,prevDist:null,phase:Math.random()*100};}
+
+  // ---- ENDLESS: stable per-ring hue from its monotonic spawn index ----
+  function endlessHue(idx){
+    return cfg.ringRainbow  ? (idx*ENDLESS_RAINBOW_STEP)%360
+         : cfg.ringGradient ? (170 + idx*ENDLESS_GRAD_STEP)%360
+         : 170;
+  }
+  // ---- ENDLESS: make a single ring heading for targetR, starting at radius r0 ----
+  function makeEndlessRing(targetR, r0, idx){
+    let dir,speed,angle;
+    if(cfg.syncDirs){ dir=1; speed=cfg.spin; angle=(Math.PI*1.5 - cfg.gap/2); }
+    else if(cfg.varVel){ dir=1; speed=cfg.spin*(0.7+Math.random()*0.6); angle=Math.random()*Math.PI*2; }
+    else { dir=idx%2===0?1:-1; speed=cfg.spin*(0.7+Math.random()*0.6); angle=Math.random()*Math.PI*2; }
+    return {r:r0, targetR, colorIdx:idx, hue:endlessHue(idx), angle, gap:cfg.gap, dir, speed,
+            alive:true, flash:0, ox:0, oy:0, visualR:0, visualRvel:0, endless:true};
+  }
+  // recolor live when toggling rainbow/gradient mid-run (no rebuild needed)
+  function recolorRings(){
+    const n=rings.length;
+    rings.forEach((r,i)=>{
+      if(r.endless) r.hue=endlessHue(r.colorIdx);
+      else r.hue = cfg.ringRainbow ? (i/(n||1))*360 : 170 + (i/(n-1||1))*150;
+    });
+  }
+  function buildEndless(){
+    const M=Math.min(W,H);
+    ENDLESS.baseR=M*0.16;
+    ENDLESS.visibleMax=M*0.46;
+    ENDLESS.spacing=(ENDLESS.visibleMax-ENDLESS.baseR)/2.5;  // ~2-3 rings fully on screen
+    const baseR=ENDLESS.baseR, sp=ENDLESS.spacing;
+    rings=[];
+    for(let i=0;i<ENDLESS_COUNT;i++){
+      const tR=baseR+i*sp;
+      rings.push(makeEndlessRing(tR, tR, i));   // start settled (calm), motion starts as ball breaks through
+    }
+    endlessSpawnIdx=ENDLESS_COUNT;              // next ring continues the hue sequence from here
+    const launchAngle=-Math.PI/3+(Math.random()-0.5)*0.8;
+    const side=Math.random()<0.5?1:-1;
+    const spd0=cfg.chaosSpeed;
+    const b0=newBall(cx, cy, Math.cos(launchAngle)*spd0*side, Math.sin(launchAngle)*spd0, Math.max(6,baseR*0.16),190,false);
+    b0.prevDist=Math.hypot(b0.x-cx,b0.y-cy);
+    balls=[b0];
+    particles=[];shards=[];bounces=0;totalBalls=1;slowmoTimer=0;shake=0;trailMax=16;pitchIdx=-1;
+    passedCount=0;
+    startTime=performance.now();pausedElapsed=0;updateHud();
+  }
+  // ball passed the innermost ring -> whole field flows inward by one slot, new ring slides in from beyond the edge
+  function endlessAdvance(){
+    const sp=ENDLESS.spacing;
+    let maxT=-Infinity;
+    for(const r of rings){ if(r.alive){ r.targetR-=sp; if(r.targetR>maxT) maxT=r.targetR; } }
+    const tR=maxT+sp;                       // refill the slot the outermost ring just left
+    rings.push(makeEndlessRing(tR, tR+sp*3, endlessSpawnIdx++));  // spawn further out, eases inward
+  }
+
+  function buildLevel(){
+    if(endlessMode){ buildEndless(); return; }
+    const maxR=Math.min(W,H)*0.46, minR=maxR*0.18, n=cfg.rings;
+    const curve=(RING_CURVES.find(c=>c.id===cfg.ringCurve)||RING_CURVES[0]).fn;
+    rings=[];
+    for(let i=0;i<n;i++){
+      const t=i/(n-1||1), r=minR+(maxR-minR)*curve(t);
+      let dir,speed,angle;
+      if(cfg.syncDirs){
+        // 🔄 locked spiral: gaps stay aligned
+        dir=1; speed=cfg.spin; angle=(Math.PI*1.5 - cfg.gap/2);
+      } else if(cfg.varVel){
+        // 🌀 like the video: each layer its own speed + staggered gap, so the holes
+        //    drift into different positions over time (a winding, evolving corridor)
+        dir=1;
+        speed=cfg.spin*(0.45+1.25*t);                 // graded speed by layer
+        angle=(Math.PI*1.5 - cfg.gap/2) + i*(Math.PI*2/n)*0.6;  // staggered start positions
+      } else {
+        // default: alternating direction, random speed & gap position
+        dir=i%2===0?1:-1;
+        speed=cfg.spin*(0.7+Math.random()*0.6);
+        angle=Math.random()*Math.PI*2;
+      }
+      rings.push({r,hue:cfg.ringRainbow?(i/(n||1))*360:170+t*150,angle,gap:cfg.gap,dir,
+                  speed,alive:true,flash:0,ox:0,oy:0,
+                  visualR:0, visualRvel:0});  // visual squeeze offset
+    }
+    // Launch diagonally upward so ball arcs immediately — like the video
+    const launchAngle = -Math.PI/3 + (Math.random()-0.5)*0.8;  // roughly -60° ± 23° (upward)
+    const side = Math.random()<0.5 ? 1 : -1;
+    const spd0 = cfg.chaosSpeed;
+    const b0 = newBall(cx+(Math.random()-0.5)*minR*0.4, cy+minR*0.1, Math.cos(launchAngle)*spd0*side, Math.sin(launchAngle)*spd0, Math.max(6,minR*0.16),190,false);
+    // pre-set prevDist so wasTouch is correct on frame 1 (ball starts inside all rings)
+    b0.prevDist = Math.hypot(b0.x-cx, b0.y-cy);
+    balls=[ b0 ];
+    particles=[];shards=[];bounces=0;totalBalls=1;slowmoTimer=0;shake=0;trailMax=16;pitchIdx=-1;
+    passedCount=0;
+    startTime=performance.now();pausedElapsed=0;updateHud();
+  }
+  function currentRingIndex(){
+    if(endlessMode){
+      // innermost = alive ring with the smallest radius (the one the ball must break next)
+      let bi=-1, br=Infinity;
+      for(let i=0;i<rings.length;i++){ if(rings[i].alive && rings[i].r<br){ br=rings[i].r; bi=i; } }
+      return bi;
+    }
+    for(let i=0;i<rings.length;i++)if(rings[i].alive)return i;return -1;
+  }
+  function spawnBurst(x,y,color,count,spd){
+    spd=spd||4;count=count||14;
+    for(let i=0;i<count;i++){const a=Math.random()*Math.PI*2,s=0.5+Math.random()*spd;
+    particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,color});}
+  }
+  // 💥 Layer Destruction: break a ring into curved arc fragments that fly outward, spin and fade.
+  function spawnShatter(ring){
+    const c=cfg.ec.ringShatter;
+    const n=Math.max(3,Math.round(c.shardCount));
+    const decay=c.fadeSpeed/600+0.004;            // higher Fade Speed -> quicker fade
+    const gs=((ring.angle%(Math.PI*2))+Math.PI*2)%(Math.PI*2);
+    const solid=Math.PI*2-ring.gap;               // walk only the solid part of the ring
+    const seg=solid/n;
+    for(let i=0;i<n;i++){
+      const cAngle=gs+ring.gap+seg*(i+0.5);
+      const out=1.4+Math.random()*2.4;
+      shards.push({
+        cAngle, aHalf:seg*0.42, rad:ring.r,
+        offX:0, offY:0,
+        vx:Math.cos(cAngle)*out, vy:Math.sin(cAngle)*out,
+        spin:0, vspin:(Math.random()-0.5)*0.12,
+        life:1, decay,
+        hue:ring.hue, grad:cfg.ringGradient||cfg.ringRainbow
+      });
+    }
+  }
+  function hueRgb(h){const c=1,x=c*(1-Math.abs(((h/60)%2)-1));let r=0,g=0,b=0;
+    if(h<60){r=c;g=x;}else if(h<120){r=x;g=c;}else if(h<180){g=c;b=x;}
+    else if(h<240){g=x;b=c;}else if(h<300){r=x;b=c;}else{r=c;b=x;}
+    return Math.round(r*255)+','+Math.round(g*255)+','+Math.round(b*255);}
+
+  function fireEvents(ball){
+    const e=cfg.events, ec=cfg.ec;
+    if(e.grow){
+      const f=ec.grow.growFactor/100;
+      const mx=ec.grow.growMax;
+      ball.r=Math.min(ball.r*f,mx);
+    }
+    if(e.shrink){
+      const f=ec.shrink.shrinkFactor/100;
+      const fl=ec.shrink.shrinkFloor;
+      ball.r=Math.max(ball.r*f,fl);
+    }
+    if(e.speed){
+      const m=ec.speed.speedMult/100;
+      const cap=ec.speed.speedCap;
+      ball.vx*=m;ball.vy*=m;
+      const spd=Math.hypot(ball.vx,ball.vy);
+      if(spd>cap){ball.vx=ball.vx/spd*cap;ball.vy=ball.vy/spd*cap;}
+    }
+    if(e.rainbow){ball.hue=(ball.hue+ec.rainbow.rainbowStep)%360;ball.colored=true;}
+    if(e.shake)  shake=Math.max(shake,ec.shake.shakeAmp);
+    if(e.slowmo){slowmoTimer=ec.slowmo.slowmoDur/100;}
+    if(e.burst)  spawnBurst(ball.x,ball.y,ball.colored?hueRgb(ball.hue):'255,255,255',ec.burst.burstCount,ec.burst.burstSpeed);
+    if(e.trail)  trailMax=Math.min(trailMax+ec.trail.trailStep,ec.trail.trailCap);
+    if(e.gravflip && Math.random()<ec.gravflip.gravFlipChance/100) { for(const r of rings) r.dir*=-1; }
+    if(e.pitch){
+      pitchIdx=(pitchIdx+1)%SCALE.length;
+      blip(SCALE[pitchIdx],ec.pitch.pitchDur/100,ec.pitch.pitchType||'triangle',ec.pitch.pitchVol/100);
+    }
+    if(e.pulse){
+      const pi=ec.pulse.pulseIntensity/100;
+      for(const r of rings)if(r.alive)r.flash=Math.min(1,r.flash+pi);
+    }
+    if(e.split&&balls.length<ec.split.splitMaxBalls&&Math.random()<ec.split.splitChance/100){
+      const a=Math.random()*Math.PI*2;
+      const ratio=ec.split.splitSizeRatio/100;
+      const sv = cfg.chaosSpeed;
+      const sa=-Math.PI/3+(Math.random()-0.5)*1.0; const sside=Math.random()<0.5?1:-1;
+      balls.push(newBall(ball.x,ball.y,Math.cos(sa)*sv*sside,Math.sin(sa)*sv,Math.max(5,ball.r*ratio),ball.hue,ball.colored));
+      totalBalls++;updateHud();
+    }
+    if(e.music) musicBurst(ec.music.musicBurstDur/10);
+    // visual squeeze on hit — purely cosmetic, no physics change
+    if(cfg.visualSqueeze){
+      const amt=cfg.squeezeAmt;
+      for(const r of rings){
+        if(!r.alive)continue;
+        r.visualR=-amt;   // negative = squeeze inward visually
+      }
+    }
+  }
+
+  function update(){
+    // base time-step follows real elapsed time, so the simulation speed is
+    // autonomous and independent of frame rate / number of collisions.
+    let ts=dtScale;
+    const sTS=cfg.ec.slowmo.slowmoTS/100;
+    if(slowmoTimer>0){slowmoTimer-=dtSec;ts=dtScale*sTS;}
+    const sf=cfg.ec.shake.shakeFade/100;
+    if(shake>0) shake*=Math.pow(sf,dtScale);
+    const pf=cfg.ec.pulse.pulseFade/100;
+    // ∞ endless: drop already-destroyed rings so the array stays a constant size
+    if(endlessMode){
+      for(let i=rings.length-1;i>=0;i--) if(!rings[i].alive) rings.splice(i,1);
+    }
+    for(const ring of rings){
+      ring.angle+=ring.speed*ring.dir*ts;
+      if(ring.flash>0)ring.flash-=pf*dtScale;
+      // visual squeeze recovery — purely cosmetic, ring.r is never changed
+      if(ring.visualR<0){
+        ring.visualR+=cfg.squeezeRec*dtScale;
+        if(ring.visualR>0) ring.visualR=0;
+      }
+      // ∞ endless: glide every ring inward toward its slot at ONE constant speed (px/s).
+      //   Frame-rate independent and can never "snap" — all rings contract uniformly.
+      //   (The ball is kept inside the 4th ring by the separate soft velocity clamp below,
+      //    so a calm uniform speed is enough — no aggressive anti-cheat snap needed.)
+      if(endlessMode){
+        const gap=ring.targetR-ring.r;
+        const step=ENDLESS.speedFactor*ENDLESS.spacing*dtSec;   // px to move this frame (time-based)
+        if(Math.abs(gap)<=step) ring.r=ring.targetR;
+        else ring.r+=Math.sign(gap)*step;
+      }
+      // time-based ring shrink (separate from collision event) — not used in endless
+      if(cfg.timeDrift && ring.alive && !endlessMode){
+        if(!ring.baseR) ring.baseR=ring.r;
+        const minR=ring.baseR*(cfg.timeDriftMin/100);
+        if(ring.r>minR){
+          ring.r=Math.max(ring.r-cfg.timeDriftSpeed*dtSec, minR);
+        }
+      }
+    }
+    const idx=currentRingIndex();
+    if(idx===-1){ if(endlessMode){ buildEndless(); return; } win(); return; }
+    const ring=rings[idx];
+    for(let bi=0;bi<balls.length;bi++){
+      const ball=balls[bi];
+      if(cfg.ballGrowRate>0) ball.r=Math.min(ball.r+cfg.ballGrowRate*ts,maxBallR);
+      if(cfg.rejectBugs && (ball.r>=Math.min(W,H)*0.4 || ball.r>=ring.r*0.98)) recRejected=true;
+
+      // ===== PARABOLA PHYSICS: real gravity downward =====
+      ball.vy += cfg.gravity * ts;
+      ball.x += ball.vx * ts;
+      ball.y += ball.vy * ts;
+      // ∞ endless: r4 is the outer limit the ball can't escape past. Make it an ELASTIC
+      //   wall (reflect outward velocity, keep speed) instead of an energy sink — otherwise
+      //   every bounce drained its inertia here and all rebounds ended at the same height.
+      if(endlessMode){
+        const r4=ENDLESS.baseR+3*ENDLESS.spacing;
+        const lx=ball.x-cx, ly=ball.y-cy, ld=Math.hypot(lx,ly)||1;
+        const lim=r4-ball.r-4;                         // leading edge must stay inside the 4th ring slot
+        if(ld>lim){
+          const nx=lx/ld, ny=ly/ld;
+          ball.x=cx+nx*lim; ball.y=cy+ny*lim;          // snap exactly to the wall, no overshoot
+          const vr=ball.vx*nx+ball.vy*ny;              // reflect only the outward component
+          if(vr>0){ ball.vx-=2*vr*nx; ball.vy-=2*vr*ny; }
+        }
+      }
+      const dx=ball.x-cx,dy=ball.y-cy,dist=Math.hypot(dx,dy)||0.0001;
+      const prevDist=ball.prevDist||dist;
+      ball.prevDist=dist;
+
+      const ballAngle=(()=>{let a=Math.atan2(dy,dx);return a<0?a+Math.PI*2:a;})();
+      // центр шара смотрит в щель (используется в обычном режиме)
+      function centerInGap(r2){
+        let gs=((r2.angle%(Math.PI*2))+Math.PI*2)%(Math.PI*2),ge=gs+r2.gap;
+        return (ballAngle>=gs&&ballAngle<=ge)||(ballAngle+Math.PI*2>=gs&&ballAngle+Math.PI*2<=ge);
+      }
+      // угловая полуширина, которую шар занимает на радиусе кольца
+      function ballHalfAngle(r2){return Math.asin(Math.min(1,ball.r/r2.r));}
+      // достаточно ли узок шар, чтобы вообще пролезть в щель
+      function ballFitsGap(r2){return 2*ballHalfAngle(r2) <= r2.gap;}
+      // весь шар (его угловой размах) помещается в дугу щели
+      function ballInGap(r2){
+        const bha=ballHalfAngle(r2);
+        let gs=((r2.angle%(Math.PI*2))+Math.PI*2)%(Math.PI*2),ge=gs+r2.gap;
+        const fit=a=>(a-bha>=gs)&&(a+bha<=ge);
+        return fit(ballAngle)||fit(ballAngle+Math.PI*2);
+      }
+      function destroyRing(r2,i2){
+        if(!r2.alive) return;                 // already destroyed this tick — don't double-count
+        r2.alive=false;r2.flash=1;spawnBurst(ball.x,ball.y,'57,230,212',18,5);
+        // 💫 Ring pulse also fires on break-through, not just on bounce —
+        //    in endless the ball mostly passes/clamps instead of bouncing,
+        //    so without this the pulse event was effectively never visible.
+        if(cfg.events.pulse){
+          const pi=cfg.ec.pulse.pulseIntensity/100;
+          for(const r of rings) if(r.alive) r.flash=Math.min(1,r.flash+pi);
+        }
+        if(cfg.events.ringShatter) spawnShatter(r2);
+        blip(520+(i2%12)*30,0.12,'triangle',0.2);
+        passedCount++;
+        if(endlessMode){ endlessAdvance(); ringsLeftEl.textContent=passedCount; }
+        else ringsLeftEl.textContent=rings.filter(r=>r.alive).length;
+      }
+      function bounceOff(){
+        ball.enteringRing=false;
+        const nx=dx/dist, ny=dy/dist;                 // outward radial unit normal (centre -> ball)
+        const vdot=ball.vx*nx+ball.vy*ny;             // radial velocity (+ = into the wall)
+
+        // ===== ELASTIC BOUNCE with energy guarantees =====
+        // Keeps the speed the ball built up falling under gravity (so bounces stay BIG),
+        // but guarantees it can never stall, never get pinned by a shrinking ring, and
+        // never explode. Verified stable across gravity 0..1 with no long wall-hugs, so an
+        // hour-long unattended recording stays lively start to finish.
+
+        // wc = how fast the inner ring is contracting toward the ball (px/frame)
+        let wc=0;
+        if(endlessMode){
+          const gapR=ring.targetR-ring.r;             // <0 while the ring glides inward
+          if(gapR<0) wc=ENDLESS.speedFactor*ENDLESS.spacing/60;
+        }
+        // esc = speed needed to climb off the wall against gravity, so gravity can never
+        //       hold the ball pinned at the bottom while a ring squeezes it
+        const esc=Math.sqrt(2*Math.max(0,cfg.gravity)*ball.r*2.2);
+
+        // 1. elastic mirror reflection + moving-wall donation: a contracting ring is a wall
+        //    moving toward the ball, so like a piston it hands inertia inward (never absorbs)
+        ball.vx -= 2*vdot*nx + wc*nx;
+        ball.vy -= 2*vdot*ny + wc*ny;
+        // 2. optional spin pickup (tangential impulse; magnitude is bounded below)
+        if(cfg.spinTransfer){
+          const tx=-ny*ring.dir, ty=nx*ring.dir;
+          const pct=cfg.spinTransferPct/100;
+          ball.vx+=tx*cfg.chaosSpeed*pct; ball.vy+=ty*cfg.chaosSpeed*pct;
+        }
+        // 3. chaotic angular deviation
+        const dev=(Math.random()-0.5)*2*(cfg.chaosDeviation*Math.PI/180);
+        const cD=Math.cos(dev), sD=Math.sin(dev);
+        let vx2=ball.vx*cD-ball.vy*sD;
+        let vy2=ball.vx*sD+ball.vy*cD;
+        // 4. keep the speed inside a healthy band: a floor (basic-bounce / outrun-the-wall /
+        //    climb-off-the-bottom, whichever is largest) so it can't die or get pinned, and
+        //    a cap so spin/gravity can't make it explode. Between them the gravity-built
+        //    speed is preserved, so harder falls still rebound harder.
+        let sp=Math.hypot(vx2,vy2)||0.001;
+        const minSp=Math.max(cfg.chaosSpeed*0.85, wc*2.6, esc);
+        const maxSp=Math.max(cfg.chaosSpeed*2.5, esc*1.2);
+        const nsp=sp<minSp?minSp:(sp>maxSp?maxSp:sp);
+        if(nsp!==sp){ vx2=vx2/sp*nsp; vy2=vy2/sp*nsp; sp=nsp; }
+        // 5. force a real INWARD component so the ball always leaves the wall cleanly and a
+        //    contracting ring can never trap it; the leftover speed goes tangential so the
+        //    bounce stays lively rather than firing dead-straight at the centre.
+        const rad=vx2*nx+vy2*ny;                       // + = still heading into the wall
+        const wantIn=Math.min(0.92*sp, Math.max(0.5*sp, wc*2.4, esc*0.9));
+        if(rad > -wantIn){
+          let tvx=vx2-rad*nx, tvy=vy2-rad*ny;          // tangential part
+          const tl=Math.hypot(tvx,tvy)||0.001;
+          const tMag=Math.sqrt(Math.max(0, sp*sp-wantIn*wantIn));
+          vx2=tvx/tl*tMag - wantIn*nx;                 // -n = inward (toward centre)
+          vy2=tvy/tl*tMag - wantIn*ny;
+        }
+        ball.vx=vx2; ball.vy=vy2;
+
+        // park the ball just inside the wall so it doesn't re-trigger the collision
+        const back=ring.r-ball.r-0.5; ball.x=cx+nx*back; ball.y=cy+ny*back;
+        ring.flash=Math.min(1,ring.flash+0.6); bounces++;
+        if(cfg.shrinkOnHit>0) ball.r=Math.max(ball.r*(1-cfg.shrinkOnHit),4);
+        if(cfg.reverseDirOnHit){ for(const r of rings) r.dir*=-1; }
+        if(cfg.customHit && hitBuffer) playHitSound();
+        else if(!cfg.events.pitch) blip(180+Math.min(Math.abs(vdot)*8,260),0.05,'sine',0.09);
+        fireEvents(ball);
+      }
+
+      const leadingIn = dist+ball.r >= ring.r;   // передняя кромка шара достигла кольца
+      const centerOut = dist >= ring.r;          // самая широкая часть шара прошла кольцо
+
+      if(!cfg.hardMode){
+        // ===== обычный режим: щель открывает кольцо мгновенно =====
+        if(leadingIn){
+          if(centerInGap(ring)) destroyRing(ring,idx);
+          else bounceOff();
+        }
+      } else {
+        // ===== "Усложнить": кольцо исчезает только когда самая широкая часть
+        //        шара прошла щель; слишком крупный шар не пролезает вообще =====
+        if(ball.enteringRing){
+          // шар уже проходит сквозь щель
+          if(centerOut){ ball.enteringRing=false; destroyRing(ring,idx); }
+          else if(!leadingIn || !ballInGap(ring)) ball.enteringRing=false; // потерял щель — проход отменяется
+        } else if(leadingIn){
+          if(ballFitsGap(ring) && ballInGap(ring)){
+            ball.enteringRing=true;                                  // начинаем проходить
+            if(centerOut){ ball.enteringRing=false; destroyRing(ring,idx); }
+          } else {
+            bounceOff();                                             // крупный или не напротив щели — отскок
+          }
+        }
+      }
+      ball.trail.push({x:ball.x,y:ball.y});
+      while(ball.trail.length>trailMax) ball.trail.shift();
+    }
+    for(const p of particles){p.x+=p.vx*dtScale;p.y+=p.vy*dtScale;p.vy+=0.06*dtScale;p.life-=0.02*dtScale;p.vx*=Math.pow(0.97,dtScale);}
+    particles=particles.filter(p=>p.life>0);
+    for(const s of shards){s.offX+=s.vx*dtScale;s.offY+=s.vy*dtScale;const d=Math.pow(0.98,dtScale);s.vx*=d;s.vy*=d;s.spin+=s.vspin*dtScale;s.life-=s.decay*dtScale;}
+    shards=shards.filter(s=>s.life>0);
+    if(!renderMode) elapsed=pausedElapsed+(performance.now()-startTime)/1000;  // в рендере elapsed задаётся по кадру
+    timerEl.textContent=elapsed.toFixed(1);
+    if(cfg.countdown && (cfg.countdownDur-elapsed)<=0){ timeUp(); return; }
+    if(rings.filter(r=>r.alive).length<cfg.rings) elQuestion.style.opacity=0;
+  }
+
+  function draw(){
+    ctx.save();
+    // 1) плотная непрозрачная заливка ДО тряски — каждый кадр полностью перекрывает
+    //    предыдущий, у канваса нет альфы => в записи нет шлейфа
+    ctx.fillStyle='#050608';            // --bg
+    ctx.fillRect(0,0,W,H);
+    // 2) и только теперь тряска, чтобы она не ломала очистку
+    if(shake>0.4) ctx.translate((Math.random()-0.5)*shake,(Math.random()-0.5)*shake);
+    const g=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.min(W,H)*0.5);
+    g.addColorStop(0,'rgba(57,230,212,0.05)');g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+
+    if(cfg.watermark){
+      ctx.save();ctx.globalAlpha=0.16;ctx.fillStyle='#ffffff';
+      ctx.font='600 26px "Trebuchet MS",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(cfg.watermark,cx,cy);ctx.restore();
+    }
+
+    const cornerDist=Math.hypot(W/2,H/2)+8;   // anything bigger than this is fully off-screen
+    for(const ring of rings){
+      if(!ring.alive)continue;
+      const vr = ring.r + (ring.visualR||0);
+      if(vr>cornerDist) continue;              // skip rings that can't be seen (most of the endless stack)
+      let gs=((ring.angle%(Math.PI*2))+Math.PI*2)%(Math.PI*2),ge=gs+ring.gap;
+      ctx.save();
+      ctx.beginPath();ctx.arc(cx,cy,Math.max(2,vr),ge,gs+Math.PI*2);
+      const al=0.55+ring.flash*0.45;
+      if(cfg.ringRainbow){ctx.strokeStyle=`hsla(${ring.hue},90%,60%,${al})`;ctx.shadowColor=`hsla(${ring.hue},90%,60%,0.7)`;}
+      else if(cfg.ringGradient){ctx.strokeStyle=`hsla(${ring.hue},80%,62%,${al})`;ctx.shadowColor=`hsla(${ring.hue},80%,62%,0.6)`;}
+      else{ctx.strokeStyle=`rgba(57,230,212,${al})`;ctx.shadowColor='rgba(57,230,212,0.6)';}
+      ctx.lineWidth=3+ring.flash*2;ctx.shadowBlur=8+ring.flash*12;ctx.stroke();
+      ctx.restore();
+    }
+    ctx.shadowBlur=0;
+    for(const p of particles){ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=`rgba(${p.color},1)`;
+      ctx.beginPath();ctx.arc(p.x,p.y,2.5,0,Math.PI*2);ctx.fill();}
+    ctx.globalAlpha=1;
+    // 💥 shatter fragments — curved arcs flying outward
+    for(const s of shards){
+      ctx.save();
+      ctx.translate(cx+s.offX,cy+s.offY);ctx.rotate(s.spin);
+      ctx.globalAlpha=Math.max(0,s.life);
+      if(s.grad){ctx.strokeStyle=`hsla(${s.hue},80%,62%,1)`;ctx.shadowColor=`hsla(${s.hue},80%,62%,0.7)`;}
+      else{ctx.strokeStyle='rgba(57,230,212,1)';ctx.shadowColor='rgba(57,230,212,0.7)';}
+      ctx.shadowBlur=8;ctx.lineWidth=3;ctx.lineCap='round';
+      ctx.beginPath();ctx.arc(0,0,s.rad,s.cAngle-s.aHalf,s.cAngle+s.aHalf);ctx.stroke();
+      ctx.restore();
+    }
+    ctx.globalAlpha=1;ctx.shadowBlur=0;
+    for(const ball of balls){
+      const col=ball.colored?`hsl(${ball.hue},85%,65%)`:'#ffffff';
+      for(let i=0;i<ball.trail.length;i++){const t=ball.trail[i],a=i/ball.trail.length;
+        ctx.globalAlpha=a*0.5;ctx.fillStyle=col;ctx.beginPath();ctx.arc(t.x,t.y,ball.r*a*0.9,0,Math.PI*2);ctx.fill();}
+      ctx.globalAlpha=1;
+      ctx.shadowColor=ball.colored?`hsl(${ball.hue},85%,65%)`:'rgba(255,255,255,0.8)';ctx.shadowBlur=16;ctx.fillStyle=col;
+      ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+    }
+    ctx.restore();
+    drawCountdown();
+    drawOverlayText();
+    drawRingCounter();
+  }
+
+  // ⏳ on-canvas 60s countdown (title top-center, running clock bottom-center)
+  function drawCountdown(){
+    if(!cfg.countdown) return;
+    const rem=Math.max(0,cfg.countdownDur-elapsed);
+    const secs=Math.floor(rem);
+    const cs=Math.floor((rem-secs)*100);
+    const txt=String(secs).padStart(2,'0')+':'+String(cs).padStart(2,'0');
+    ctx.save();
+    ctx.textAlign='center';ctx.textBaseline='alphabetic';
+    // top title — optional
+    if(cfg.cdShowText){
+      const line1=cfg.cdCustomText||('The ball has '+cfg.countdownDur+' seconds');
+      const line2=cfg.cdCustomText?'':'to escape';
+      ctx.fillStyle='#ffffff';ctx.shadowColor='rgba(0,0,0,0.55)';ctx.shadowBlur=8;
+      ctx.font='800 26px "Trebuchet MS","Segoe UI",system-ui,sans-serif';
+      ctx.fillText(line1,cx,Math.min(82,H*0.1));
+      if(line2) ctx.fillText(line2,cx,Math.min(114,H*0.1)+32);
+    }
+    // overlay text on canvas
+    if(cfg.overlayText && cfg.overlayTextStr){
+      ctx.fillStyle='rgba(255,255,255,0.72)';ctx.shadowColor='rgba(0,0,0,0.5)';ctx.shadowBlur=6;
+      ctx.font='700 22px "Trebuchet MS","Segoe UI",system-ui,sans-serif';
+      const oty=cfg.overlayTextPos==='top'?Math.min(52,H*0.07):(cfg.overlayTextPos==='bottom'?H-68:cy);
+      ctx.textBaseline=cfg.overlayTextPos==='bottom'?'alphabetic':'middle';
+      ctx.fillText(cfg.overlayTextStr,cx,oty);
+    }
+    // bottom running clock — selected neon color, large, high-contrast
+    const col=cfg.countdownColor;
+    ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=20;
+    ctx.font='800 46px "Trebuchet MS","Segoe UI",system-ui,sans-serif';
+    ctx.textBaseline='alphabetic';
+    ctx.fillText(txt,cx,H-48);
+    ctx.restore();
+  }
+
+  // standalone overlay text (when countdown is off)
+  function drawOverlayText(){
+    if(cfg.countdown) return;  // handled in drawCountdown
+    if(!cfg.overlayText || !cfg.overlayTextStr) return;
+    ctx.save();
+    ctx.textAlign='center';
+    ctx.fillStyle='rgba(255,255,255,0.72)';ctx.shadowColor='rgba(0,0,0,0.5)';ctx.shadowBlur=6;
+    ctx.font='700 22px "Trebuchet MS","Segoe UI",system-ui,sans-serif';
+    const oty=cfg.overlayTextPos==='top'?Math.min(52,H*0.07):(cfg.overlayTextPos==='bottom'?H-68:cy);
+    ctx.textBaseline=cfg.overlayTextPos==='bottom'?'alphabetic':'middle';
+    ctx.fillText(cfg.overlayTextStr,cx,oty);
+    ctx.restore();
+  }
+
+  // 🔢 ring counter — just a number, drawn where the countdown clock normally sits
+  function drawRingCounter(){
+    if(!cfg.ringCounter) return;
+    const col=cfg.countdownColor||'#ffd23f';
+    const size=Math.max(46, Math.min(W,H)*0.075);   // scales up nicely on fullscreen
+    ctx.save();
+    ctx.textAlign='center';ctx.textBaseline='alphabetic';
+    ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=22;
+    ctx.font='800 '+size+'px "Trebuchet MS","Segoe UI",system-ui,sans-serif';
+    ctx.fillText(String(passedCount), cx, H-Math.max(48,H*0.06));
+    ctx.restore();
+  }
+
+  // одно «обновление мира» — фикс-шаг + накопитель реального времени.
+  // Источник тиков (rAF или фоновый воркер) не важен: темп держит accumulator,
+  // а не частота вызовов. Кадры в видео браузер семплирует сам с captureStream(fps).
+  function stepOnce(){
+    if(state!=='playing'||paused){ lastT=performance.now(); return; }
+    const now=performance.now();
+    let frame=(now-lastT)/1000; lastT=now;
+    if(!isFinite(frame)||frame<0) frame=FIXED_DT;
+    if(frame>0.25) frame=0.25;          // огромный провал (свернули вкладку) — не наматываем пачку шагов
+    acc+=frame;
+    dtScale=1; dtSec=FIXED_DT;          // фикс-шаг -> мир двигается одинаково каждый раз
+    let steps=0, stillPlaying=true;
+    while(acc>=FIXED_DT && steps<MAX_STEPS){
+      update();
+      if(state!=='playing'){ stillPlaying=false; acc=0; break; }   // win/lose сами рисуют экран
+      acc-=FIXED_DT; steps++;
+    }
+    // отстали сильнее лимита -> сбросить хвост, чтобы звук/видео не уезжали навсегда
+    if(acc>FIXED_DT) acc%=FIXED_DT;
+    if(stillPlaying && steps>0) draw();    // один свежий рендер на тик (реалтайм-игра)
+  }
+
+  // --- Wake Lock: не даём монитору уснуть во время записи (сон = стоп видео-часов = рассинхрон) ---
+  async function acquireWakeLock(){
+    try{ if('wakeLock' in navigator && !wakeLock){ wakeLock=await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release',()=>{wakeLock=null;}); } }catch(e){}
+  }
+  function releaseWakeLock(){ try{ if(wakeLock){ wakeLock.release(); wakeLock=null; } }catch(e){} }
+
+  function loop(){
+    if(state!=='playing'||paused)return;
+    if(useWorkerDrive){ raf=null; return; }   // фоном рулит воркер — rAF не дублируем
+    stepOnce();if(state!=='playing')return;raf=requestAnimationFrame(loop);
+  }
+
+  // --- фоновый драйвер: таймер в Web Worker почти не тормозится при свёрнутом окне ---
+  function ensureBgWorker(){
+    if(bgWorker) return bgWorker;
+    try{
+      const src='let id=null;onmessage=function(e){var d=e.data||{};'+
+        'if(d.cmd===\"start\"){if(id)clearInterval(id);id=setInterval(function(){postMessage(1);},d.ms||16);}'+
+        'else if(d.cmd===\"stop\"){if(id)clearInterval(id);id=null;}};';
+      const url=URL.createObjectURL(new Blob([src],{type:'application/javascript'}));
+      bgWorker=new Worker(url);
+      bgWorker.onmessage=function(){ if(useWorkerDrive) stepOnce(); };
+    }catch(e){ bgWorker=null; }
+    return bgWorker;
+  }
+
+  // переключение источника тиков по видимости окна
+  document.addEventListener('visibilitychange',()=>{
+    // запись чувствительна к фону НЕЗАВИСИМО от состояния игры -> обрабатываем до раннего выхода
+    if(recording){
+      if(document.hidden){
+        toast('⚠️ Не сворачивай окно во время записи — звук уедет в рассинхрон!');
+      }else{
+        acquireWakeLock();                               // вернулись -> снова держим экран
+      }
+    }
+    if(state!=='playing'||paused) return;
+    if(document.hidden){
+      // окно свёрнуто/во вкладке фон -> переходим на воркер
+      const w=ensureBgWorker();
+      if(w){ useWorkerDrive=true; cancelAnimationFrame(raf); raf=null;
+             lastT=performance.now(); w.postMessage({cmd:'start',ms:16}); }
+    }else{
+      // вернулись -> гасим воркер, снова крутим через rAF
+      useWorkerDrive=false;
+      if(bgWorker) bgWorker.postMessage({cmd:'stop'});
+      lastT=performance.now();
+      if(!raf) raf=requestAnimationFrame(loop);
+    }
+  });
+
+  function show(el){[elMenu,elSettings,elResult].forEach(e=>e.classList.add('hidden'));if(el)el.classList.remove('hidden');}
+  function setGameUI(on){elHud.classList.toggle('hidden',!on);elQuestion.classList.toggle('hidden',!on);
+    elCredit.classList.toggle('hidden',!on);elMute.classList.toggle('hidden',!on);}
+  function updateHud(){ballsCountEl.textContent=totalBalls;ballsChip.style.display=totalBalls>1?'flex':'none';
+    ringsLeftEl.textContent=endlessMode?passedCount:(rings.filter(r=>r.alive).length||cfg.rings);}
+
+  function startMusic(){
+    if(renderMode){ renderMusicBg=!!(cfg.bgMusic && musicBuffer); return; }
+    if(!musicEl)return;musicEl.loop=true;
+    connectMusic();
+    if(cfg.events.music){musicEl.play().then(()=>{if(cfg.events.music)musicEl.pause();}).catch(()=>{});}
+    else if(cfg.bgMusic){musicEl.currentTime=0;musicEl.play().catch(()=>{});}
+  }
+  function clearAutoRec(){ if(autoRecTimer){clearTimeout(autoRecTimer);autoRecTimer=null;} }
+
+  function startGame(){
+    document.getElementById('stage').classList.toggle('fs', endlessMode);  // fullscreen only in endless
+    resize();
+    // 📹 ЗАПИСЬ = детерминированный оффлайн-рендер клипа (никогда не теряет кадры, не зависит от GPU).
+    if(cfg.autoRec && webcodecsReady()){
+      buildLevel();elQuestion.style.opacity=1;show(null);setGameUI(true);
+      elResult.classList.remove('lose');
+      renderClip(Math.max(0.2,cfg.autoRecDur));      // строит звук+видео и сохраняет mp4
+      return;
+    }
+    buildLevel();elQuestion.style.opacity=1;show(null);setGameUI(true);
+    paused=false;document.getElementById('pauseOverlay').classList.add('hidden');
+    document.getElementById('pauseBtn').textContent='⏸';
+    elResult.classList.remove('lose');
+    clearAutoRec();
+    recRejected=false;                       // fresh take
+    lastT=performance.now();acc=0;dtScale=1;dtSec=FIXED_DT;
+    state='playing';cancelAnimationFrame(raf);
+    useWorkerDrive=false; if(bgWorker) bgWorker.postMessage({cmd:'stop'});
+    if(document.hidden){ const w=ensureBgWorker(); if(w){ useWorkerDrive=true; w.postMessage({cmd:'start',ms:16}); } else { raf=requestAnimationFrame(loop); } }
+    else { raf=requestAnimationFrame(loop); }
+    startMusic();
+    // запасной путь записи (браузер без WebCodecs): realtime MediaRecorder + автостоп по таймеру
+    if(cfg.autoRec){
+      startRecordingMR();
+      const ms=Math.max(0.1,cfg.autoRecDur)*1000;
+      autoRecTimer=setTimeout(()=>{ if(recording)stopRecording(); autoRecTimer=null; },ms);
+    }
+  }
+  function win(){
+    if(renderMode){ state='win'; renderEnded=true; return; }   // рендер сам завершит клип и покажет экран
+    state='win';cancelAnimationFrame(raf);raf=null;useWorkerDrive=false;if(bgWorker)bgWorker.postMessage({cmd:'stop'});stopMusic();clearAutoRec();
+    if(cfg.rejectBugs && elapsed<0.8) recRejected=true;   // instant escape = glitch take
+    if(recording)stopRecording();
+    for(const b of balls) spawnBurst(b.x,b.y,'255,210,63',24,5);
+    blip(660,0.15,'triangle',0.22);setTimeout(()=>blip(880,0.2,'triangle',0.22),120);
+    elResult.classList.remove('lose');
+    document.getElementById('resEmoji').textContent='🎉';
+    document.getElementById('resTitle').innerHTML='FREEDOM<span>ball escaped!</span>';
+    document.getElementById('rTime').textContent=elapsed.toFixed(1)+'s';
+    document.getElementById('rBounce').textContent=bounces;
+    document.getElementById('rBalls').textContent=totalBalls;
+    setGameUI(false);draw();show(elResult);}
+  // ⏳ countdown reached 00:00 -> game over
+  function timeUp(){if(renderMode){ state='lose'; renderEnded=true; return; }
+    state='lose';cancelAnimationFrame(raf);raf=null;useWorkerDrive=false;if(bgWorker)bgWorker.postMessage({cmd:'stop'});stopMusic();clearAutoRec();if(recording)stopRecording();
+    blip(220,0.2,'sawtooth',0.2);setTimeout(()=>blip(120,0.32,'sawtooth',0.2),150);
+    elResult.classList.add('lose');
+    document.getElementById('resEmoji').textContent='⏱️';
+    document.getElementById('resTitle').innerHTML='TIME\'S UP<span>ball didn\'t escape</span>';
+    document.getElementById('rTime').textContent=elapsed.toFixed(1)+'s';
+    document.getElementById('rBounce').textContent=bounces;
+    document.getElementById('rBalls').textContent=totalBalls;
+    setGameUI(false);draw();show(elResult);}
+
+  // ======================================================================
+  //  ЗАПИСЬ ВИДЕО — полностью новая система (WebCodecs -> настоящий CFR MP4)
+  // ----------------------------------------------------------------------
+  //  Почему так. MediaRecorder + captureStream физически НЕ умеет CFR: он
+  //  штампует кадры по времени их прихода -> переменный FPS (VFR). В обычном
+  //  плеере это и выглядит как «кадры в разных временных промежутках».
+  //  Решение: кодируем сами через WebCodecs (аппаратный H.264) и каждому кадру
+  //  ставим метку времени РОВНО на сетке 1/fps -> железный constant frame rate.
+  //  Контейнер — MP4 (H.264 + AAC), fast-start (moov в начале) -> открывается
+  //  в любом плеере и мгновенно перематывается. Звук берём из той же шины
+  //  masterGain, что и динамики, через MediaStreamTrackProcessor -> AAC, поэтому
+  //  видео и звук висят на одних реальных часах и не расходятся.
+  //  Если браузер без WebCodecs (Firefox/Safari) — авто-откат на MediaRecorder.
+  // ======================================================================
+  // ======================================================================
+  //  ЗАПИСЬ ВИДЕО — ОФФЛАЙН-РЕНДЕР (детерминированный, никогда не теряет кадры)
+  // ----------------------------------------------------------------------
+  //  Реалтайм-захват на слабой видеокарте (3050) разваливается: энкодер не
+  //  успевает за часами -> кадры выбрасываются (у тебя вышло 4 кадра).
+  //  Поэтому пишем НЕ в реальном времени. Клип автономный (старт с 1-го кадра,
+  //  автостоп по таймеру), поэтому можно прогнать симуляцию оффлайн:
+  //    шаг физики -> draw -> закодировать ОДИН кадр -> ДОЖДАТЬСЯ энкодера ->
+  //    следующий кадр. Раз мы ждём энкодер, кадр выпасть не может в принципе.
+  //  На 3050 рендер идёт быстрее или чуть медленнее реального времени — не важно,
+  //  на выходе всегда полный CFR H.264 + AAC в MP4, открывается в любом плеере.
+  //  Звук синтезируем оффлайн (OfflineAudioContext) по тем же временам событий,
+  //  что и в симуляции -> идеальная синхронизация по построению.
+  // ======================================================================
+  let recording=false, recName='';
+  let mediaRecorder=null, recChunks=[];           // запасной путь (браузер без WebCodecs)
+  let renderCancel=false;
+  const REC_MAX_LONG=1920;                          // потолок длинной стороны при кодировании (скорость; для Shorts хватает с запасом)
+
+  function updateRecUI(){
+    const btn=document.getElementById('recBtn'), lbl=document.getElementById('recLabel');
+    if(!btn) return;
+    btn.classList.toggle('recording',recording);
+    if(lbl) lbl.textContent=recording?'STOP':'REC';
+  }
+
+  async function folderWritable(){
+    if(!dirHandle) return false;
+    try{ return (await dirHandle.queryPermission({mode:'readwrite'}))==='granted'; }catch(e){ return false; }
+  }
+  function refreshFileName(ext){
+    const prev=document.getElementById('filePreview');
+    if(prev) prev.textContent='next: ball-escape-'+String(cfg.fileIdx).padStart(4,'0')+'.'+(ext||'mp4');
+    const idxEl=document.getElementById('fileIdxVal');
+    if(idxEl) idxEl.textContent=cfg.fileIdx;
+  }
+  async function saveBlob(blob,name){
+    const ext=(name.split('.').pop()||'mp4');
+    cfg.fileIdx++; refreshFileName(ext);
+    if(dirHandle && await folderWritable()){
+      try{
+        const fh=await dirHandle.getFileHandle(name,{create:true});
+        const w=await fh.createWritable();
+        await w.write(blob); await w.close();
+        toast('Saved to «'+dirHandle.name+'» as '+name);
+        return;
+      }catch(e){ console.warn('folder write failed -> download',e); }
+    }
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download=name;
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{ try{document.body.removeChild(a);}catch(e){} URL.revokeObjectURL(url); },1500);
+  }
+
+  function webcodecsReady(){
+    return !!(window.VideoEncoder && window.AudioEncoder && window.VideoFrame && window.AudioData &&
+              window.OfflineAudioContext && window.Mp4Muxer);
+  }
+  async function pickAvcCodec(w,h,fps,bitrate){
+    const cands=['avc1.640034','avc1.640033','avc1.640032','avc1.64002A','avc1.640028','avc1.640020',
+                 'avc1.4D4034','avc1.4D4028','avc1.4D4020','avc1.42E034','avc1.42E028','avc1.42E01F'];
+    for(const c of cands){
+      try{ const r=await VideoEncoder.isConfigSupported({codec:c,width:w,height:h,bitrate,framerate:fps,avc:{format:'avc'}});
+           if(r && r.supported) return c; }catch(e){}
+    }
+    return null;
+  }
+
+  // ---- прогресс-оверлей рендера ----
+  let progEl=null;
+  function ensureProgressUI(){
+    if(progEl) return progEl;
+    progEl=document.createElement('div');
+    progEl.style.cssText='position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;'+
+      'background:rgba(5,6,8,.82);backdrop-filter:blur(3px);font-family:"Trebuchet MS",system-ui,sans-serif;color:#f3f6f8;';
+    progEl.innerHTML='<div style="text-align:center;min-width:240px;">'+
+      '<div style="font-size:13px;letter-spacing:.18em;color:#7b8794;text-transform:uppercase;">rendering clip</div>'+
+      '<div id="rpPct" style="font-size:46px;font-weight:800;margin:6px 0 12px;">0%</div>'+
+      '<div style="height:8px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden;">'+
+        '<div id="rpBar" style="height:100%;width:0%;background:linear-gradient(90deg,#39e6d4,#ffd23f);transition:width .12s;"></div></div>'+
+      '<div id="rpSub" style="font-size:12px;color:#7b8794;margin-top:10px;">encoding…</div>'+
+      '<button id="rpCancel" style="margin-top:16px;cursor:pointer;font-family:inherit;font-size:12px;color:#ffd0d8;'+
+        'background:rgba(255,77,109,.16);border:1px solid #ff4d6d;padding:7px 16px;border-radius:18px;">Cancel</button>'+
+      '</div>';
+    document.body.appendChild(progEl);
+    progEl.querySelector('#rpCancel').onclick=()=>{ renderCancel=true; };
+    return progEl;
+  }
+  function showRenderProgress(p,sub){
+    const el=ensureProgressUI(); el.style.display='flex';
+    const pct=Math.max(0,Math.min(100,Math.round(p*100)));
+    el.querySelector('#rpPct').textContent=pct+'%';
+    el.querySelector('#rpBar').style.width=pct+'%';
+    if(sub!=null) el.querySelector('#rpSub').textContent=sub;
+  }
+  function hideRenderProgress(){ if(progEl) progEl.style.display='none'; }
+  const nextTick=()=>new Promise(r=>setTimeout(r,0));
+  const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>r()));
+
+  // ---- публичная поверхность: REC-кнопка и авто-рек зовут это ----
+  function startRecording(){
+    if(recording) return;
+    if(webcodecsReady()) renderClip(Math.max(0.2,cfg.autoRecDur));
+    else startRecordingMR();
+  }
+  function stopRecording(){
+    if(!recording) return;
+    if(rendering){ renderCancel=true; return; }       // отмена оффлайн-рендера
+    recording=false; releaseWakeLock(); updateRecUI();
+    try{ mediaRecorder && mediaRecorder.stop(); }catch(e){}
+  }
+
+  // ====================== ЯДРО: ОФФЛАЙН-РЕНДЕР ======================
+  async function renderClip(durSec){
+    if(rendering||recording) return;
+    if(!webcodecsReady()){ toast('Рендер требует Chrome/Edge (WebCodecs)'); return startRecordingMR(); }
+    ensureAudio();
+
+    // остановить любой реалтайм-цикл — рендер сам гоняет симуляцию
+    cancelAnimationFrame(raf); raf=null; useWorkerDrive=false; if(bgWorker) bgWorker.postMessage({cmd:'stop'});
+    clearAutoRec();
+
+    const fps=CAPTURE_FPS;
+    const W0=Math.max(2,canvas.width), H0=Math.max(2,canvas.height);
+    const scale=Math.min(1, REC_MAX_LONG/Math.max(W0,H0));
+    const w=Math.max(2,(Math.round(W0*scale))&~1), h=Math.max(2,(Math.round(H0*scale))&~1);
+    const needScale=(w!==W0||h!==H0);
+    let off=null, octx=null;
+    if(needScale){ off=document.createElement('canvas'); off.width=w; off.height=h; octx=off.getContext('2d'); octx.imageSmoothingQuality='high'; }
+    const vbitrate=endlessMode?16000000:12000000;
+
+    const codec=await pickAvcCodec(w,h,fps,vbitrate);
+    if(!codec){ toast('H.264 недоступен — пишу запасным способом'); return startRecordingMR(); }
+
+    // аудио-кодек: AAC (играет везде), иначе Opus как запас
+    let aMux='aac', aEncCodec='mp4a.40.2';
+    try{ const ar=await AudioEncoder.isConfigSupported({codec:'mp4a.40.2',sampleRate:48000,numberOfChannels:2,bitrate:128000});
+         if(!(ar&&ar.supported)){ aMux='opus'; aEncCodec='opus'; } }catch(e){ aMux='opus'; aEncCodec='opus'; }
+
+    // --- муксер + видео-энкодер ---
+    // Длинный клип НЕ влезает в один ArrayBuffer (~2 ГБ ≈ 16 мин @16Мбит/с):
+    // finalize() кидает исключение, buf=null, и раньше мы молча уходили в меню
+    // без файла. Если выбрана папка — стримим MP4 прямо на диск (fastStart:false,
+    // moov в конце), память остаётся плоской и 40-минутный рендер доезжает.
+    let muxer,target,vEnc;
+    let streamingToDisk=false, recWritable=null;
+    recName='ball-escape-'+String(cfg.fileIdx).padStart(4,'0')+'.mp4';
+    if(dirHandle && await folderWritable()){
+      try{
+        const fh=await dirHandle.getFileHandle(recName,{create:true});
+        recWritable=await fh.createWritable();
+        streamingToDisk=true;
+      }catch(e){ console.warn('could not open file for streaming -> in-memory',e); recWritable=null; streamingToDisk=false; }
+    }
+    try{
+      target = streamingToDisk
+        ? new Mp4Muxer.FileSystemWritableFileStreamTarget(recWritable)
+        : new Mp4Muxer.ArrayBufferTarget();
+      muxer=new Mp4Muxer.Muxer({ target,
+        video:{codec:'avc',width:w,height:h,frameRate:fps},
+        audio:{codec:aMux,numberOfChannels:2,sampleRate:48000},
+        fastStart: streamingToDisk ? false : 'in-memory', firstTimestampBehavior:'offset' });
+      vEnc=new VideoEncoder({ output:(c,m)=>{ try{ muxer.addVideoChunk(c,m); }catch(e){ console.warn('mux v',e); } },
+                              error:e=>console.warn('VideoEncoder error',e) });
+      vEnc.configure({ codec, width:w, height:h, bitrate:vbitrate, framerate:fps, avc:{format:'avc'} });
+    }catch(e){ console.warn('encoder init failed -> fallback',e); try{vEnc&&vEnc.close();}catch(_){}
+               if(streamingToDisk&&recWritable){ try{await recWritable.close();}catch(_){ } try{await dirHandle.removeEntry(recName);}catch(_){ } }
+               return startRecordingMR(); }
+
+    // --- свежий детерминированный прогон ---
+    rendering=true; recording=true; renderCancel=false; renderEnded=false;
+    renderMode=true; renderAudioLog=[]; renderMusicBg=false;
+    recRejected=false;
+    buildLevel();
+    state='playing'; paused=false;
+    elapsed=0; pausedElapsed=0; bounces=0;
+    dtScale=1; dtSec=FIXED_DT;
+    startMusic();                                   // в renderMode только выставит renderMusicBg
+    acquireWakeLock();
+    updateRecUI(); showRenderProgress(0,'rendering video…');
+
+    const totalFrames=Math.max(1,Math.round(durSec*fps));
+    let f=0;
+    try{
+      for(f=0; f<totalFrames; f++){
+        if(renderCancel) break;
+        elapsed=f*FIXED_DT;                         // детерминированное игровое время
+        update();
+        if(renderEnded){ draw(); /* финальный кадр исхода */ }
+        else draw();
+        // источник кадра: либо холст напрямую, либо уменьшенная копия
+        let srcCanvas=canvas;
+        if(needScale){ octx.drawImage(canvas,0,0,W0,H0,0,0,w,h); srcCanvas=off; }
+        // дождаться энкодер -> кадры НИКОГДА не теряются
+        while(vEnc.encodeQueueSize>6 && !renderCancel){ await nextTick(); }
+        if(renderCancel) break;
+        let vf; try{ vf=new VideoFrame(srcCanvas,{timestamp:Math.round(f*1e6/fps)}); }
+        catch(e){ console.warn('VideoFrame failed',e); break; }
+        vEnc.encode(vf,{keyFrame:(f%(fps*2))===0});
+        try{ vf.close(); }catch(e){}
+        if((f&7)===0){ showRenderProgress(f/totalFrames*0.9,'rendering video…  '+(f+1)+'/'+totalFrames); await nextFrame(); }
+        if(renderEnded) { f++; break; }             // ранний исход (win/lose) — закрываем клип
+      }
+      await vEnc.flush();
+    }catch(e){ console.warn('video pass error',e); }
+    try{ vEnc.close(); }catch(e){}
+
+    const nFrames=Math.max(1,f);
+    const clipDur=nFrames/fps;
+
+    // --- АУДИО: синтез оффлайн по журналу событий, потом AAC ---
+    if(!renderCancel){
+      try{
+        showRenderProgress(0.92,'rendering audio…');
+        const audioBuf=await renderAudioToBuffer(clipDur);
+        showRenderProgress(0.96,'encoding audio…');
+        await encodeAudioBuffer(muxer, audioBuf, aEncCodec);
+      }catch(e){ console.warn('audio render failed (видео сохраним без звука)',e); }
+    }
+
+    // --- финализация / сохранение ---
+    renderMode=false; rendering=false; recording=false;
+    releaseWakeLock(); updateRecUI();
+    const rejected=recRejected; recRejected=false;
+
+    // путь со стримингом на диск: файл уже почти весь записан — осталось закрыть
+    if(streamingToDisk && recWritable){
+      let okFinal=true;
+      try{ muxer.finalize(); }catch(e){ console.warn('finalize failed',e); okFinal=false; }
+      try{ await recWritable.close(); }catch(e){ console.warn('close failed',e); okFinal=false; }
+      hideRenderProgress();
+      if(renderCancel || rejected || !okFinal){
+        try{ await dirHandle.removeEntry(recName); }catch(e){}
+        toast(renderCancel?'Render cancelled — discarded':(rejected?'Bad take rejected — deleted':'Render failed — discarded'));
+        backToMenuAfterRender(); return;
+      }
+      cfg.fileIdx++; refreshFileName('mp4');
+      toast('Saved to «'+dirHandle.name+'» as '+recName);
+      backToMenuAfterRender(); return;
+    }
+
+    // путь в память (папка не выбрана / не открылась) — как раньше, через blob
+    if(renderCancel){ hideRenderProgress(); toast('Render cancelled'); backToMenuAfterRender(); return; }
+    let buf=null;
+    try{ muxer.finalize(); buf=target.buffer; }catch(e){ console.warn('finalize failed',e); }
+    hideRenderProgress();
+    if(rejected){ toast('Bad take rejected — not saved'); backToMenuAfterRender(); return; }
+    if(!buf || buf.byteLength<2048){ toast('Запись пустая — не сохранено'); backToMenuAfterRender(); return; }
+    await saveBlob(new Blob([buf],{type:'video/mp4'}), recName);
+    backToMenuAfterRender();
+  }
+
+  // после рендера показываем экран результата (или меню), как после обычной игры
+  function backToMenuAfterRender(){
+    setGameUI(false);
+    state='menu';
+    document.getElementById('stage').classList.remove('fs');
+    resize(); show(elMenu);
+  }
+
+  // собрать звук клипа в AudioBuffer (синтез событий + музыка)
+  async function renderAudioToBuffer(durSec){
+    const sr=48000;
+    const len=Math.max(1,Math.ceil((durSec+0.6)*sr));     // запас на хвосты блипов
+    const oac=new OfflineAudioContext(2,len,sr);
+    const m=oac.createGain(); m.gain.value=1; m.connect(oac.destination);
+    let musicHead=0;
+    for(const ev of renderAudioLog){
+      if(ev.t>durSec+0.4) continue;
+      const t=Math.max(0,ev.t);
+      if(ev.kind==='blip'){
+        const o=oac.createOscillator(), g=oac.createGain();
+        o.type=ev.type||'sine'; o.frequency.value=ev.freq; o.connect(g); g.connect(m);
+        g.gain.setValueAtTime(Math.max(0.0001,ev.vol), t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t+Math.max(0.01,ev.dur));
+        o.start(t); o.stop(t+Math.max(0.01,ev.dur));
+      }else if(ev.kind==='hit' && hitBuffer){
+        const s=oac.createBufferSource(); s.buffer=hitBuffer;
+        const g=oac.createGain(); g.gain.value=ev.vol!=null?ev.vol:0.8;
+        s.connect(g); g.connect(m); s.start(t);
+      }else if(ev.kind==='music' && musicBuffer){
+        const s=oac.createBufferSource(); s.buffer=musicBuffer;
+        const g=oac.createGain(); g.gain.value=1; s.connect(g); g.connect(m);
+        const offv=musicHead % musicBuffer.duration;
+        try{ s.start(t, offv, Math.max(0.05,ev.dur)); }catch(_){ try{s.start(t);}catch(__){} }
+        musicHead+=Math.max(0.05,ev.dur);
+      }
+    }
+    if(renderMusicBg && musicBuffer){
+      const s=oac.createBufferSource(); s.buffer=musicBuffer; s.loop=true;
+      const g=oac.createGain(); g.gain.value=1; s.connect(g); g.connect(m); s.start(0);
+    }
+    return await oac.startRendering();
+  }
+
+  // AudioBuffer -> AAC (через AudioEncoder, ровными чанками с точными метками)
+  async function encodeAudioBuffer(muxer, audioBuf, encCodec){
+    const sr=audioBuf.sampleRate, total=audioBuf.length;
+    const aEnc=new AudioEncoder({ output:(c,mm)=>{ try{ muxer.addAudioChunk(c,mm); }catch(e){ console.warn('mux a',e); } },
+                                  error:e=>console.warn('AudioEncoder error',e) });
+    aEnc.configure({ codec:encCodec||'mp4a.40.2', sampleRate:sr, numberOfChannels:2, bitrate:128000 });
+    const ch0=audioBuf.getChannelData(0);
+    const ch1=audioBuf.numberOfChannels>1?audioBuf.getChannelData(1):ch0;
+    const CH=1024;
+    for(let o=0;o<total;o+=CH){
+      const n=Math.min(CH,total-o);
+      const data=new Float32Array(n*2);            // f32-planar: [ch0..][ch1..]
+      data.set(ch0.subarray(o,o+n),0);
+      data.set(ch1.subarray(o,o+n),n);
+      const ad=new AudioData({ format:'f32-planar', sampleRate:sr, numberOfFrames:n,
+                               numberOfChannels:2, timestamp:Math.round(o/sr*1e6), data });
+      aEnc.encode(ad); ad.close();
+      if((o/CH)%64===0) await nextTick();          // не блокируем поток
+    }
+    await aEnc.flush();
+    try{ aEnc.close(); }catch(e){}
+  }
+
+  // -------------------- ЗАПАСНОЙ ПУТЬ: MediaRecorder (без WebCodecs) --------------------
+  function pickMimeMR(){
+    if(!window.MediaRecorder) return '';
+    const types=['video/mp4;codecs=h264,aac','video/mp4','video/webm;codecs=h264,opus',
+                 'video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+    for(const t of types){ try{ if(MediaRecorder.isTypeSupported(t)) return t; }catch(e){} }
+    return '';
+  }
+  function startRecordingMR(){
+    if(recording) return;
+    if(!window.MediaRecorder || !canvas.captureStream){
+      const lbl=document.getElementById('recLabel'); if(lbl){lbl.textContent='N/A';setTimeout(()=>lbl.textContent='REC',1200);} return;
+    }
+    ensureAudio();
+    const tracks=[];
+    try{ tracks.push(...canvas.captureStream(CAPTURE_FPS).getVideoTracks()); }
+    catch(e){ console.warn('captureStream failed',e); return; }
+    if(recordDest && recordDest.stream.getAudioTracks().length) tracks.push(...recordDest.stream.getAudioTracks());
+    const mixed=new MediaStream(tracks);
+    const mime=pickMimeMR();
+    const opts={ videoBitsPerSecond: endlessMode?16000000:12000000, audioBitsPerSecond:128000 };
+    if(mime) opts.mimeType=mime;
+    try{ mediaRecorder=new MediaRecorder(mixed,opts); }
+    catch(e){ try{ mediaRecorder=new MediaRecorder(mixed,{videoBitsPerSecond:opts.videoBitsPerSecond}); }catch(e2){ console.warn('MediaRecorder init failed',e2); return; } }
+    const rtype=(mediaRecorder.mimeType||mime||'video/webm');
+    const rext=rtype.includes('mp4')?'mp4':'webm';
+    recName='ball-escape-'+String(cfg.fileIdx).padStart(4,'0')+'.'+rext;
+    recChunks=[];
+    mediaRecorder.ondataavailable=e=>{ if(e.data && e.data.size>0) recChunks.push(e.data); };
+    mediaRecorder.onstop=async ()=>{
+      const rejected=recRejected; recRejected=false;
+      if(rejected){ recChunks=[]; toast('Bad take rejected — not saved'); return; }
+      if(!recChunks.length) return;
+      const blob=new Blob(recChunks,{type:recChunks[0].type||rtype}); recChunks=[];
+      await saveBlob(blob, recName);
+    };
+    mediaRecorder.start(1000);
+    recording=true;
+    acquireWakeLock();
+    if(document.hidden) toast('⚠️ Окно свёрнуто — захват кадров встанет, разверни его!');
+    updateRecUI();
+    toast('WebCodecs недоступен — пишу запасным способом (.'+rext+')');
+  }
+
+  // PAUSE
+  function togglePause(){
+    if(rendering)return;                 // во время оффлайн-рендера пауза не нужна
+    if(state!=='playing')return;
+    paused=!paused;
+    const po=document.getElementById('pauseOverlay');
+    const pb=document.getElementById('pauseBtn');
+    if(paused){
+      po.classList.remove('hidden');
+      pb.textContent='▶';
+      pausedElapsed=elapsed;
+      clearAutoRec();
+      useWorkerDrive=false;                          // на паузе воркер не нужен
+      if(bgWorker) bgWorker.postMessage({cmd:'stop'});
+      if(recording) stopRecording();   // пауза прекращает запись -> файл скачивается
+    }else{
+      po.classList.add('hidden');
+      pb.textContent='⏸';
+      startTime=performance.now();
+      lastT=performance.now();acc=0;dtScale=1;dtSec=FIXED_DT;
+      if(document.hidden){                            // возобновили в свёрнутом окне -> сразу воркер
+        const w=ensureBgWorker();
+        if(w){ useWorkerDrive=true; w.postMessage({cmd:'start',ms:16}); }
+        else { raf=requestAnimationFrame(loop); }
+      }else{
+        useWorkerDrive=false; raf=requestAnimationFrame(loop);
+      }
+    }
+  }
+
+  // buttons
+  document.getElementById('playBtn').onclick=()=>{ensureAudio();startGame();};
+  document.getElementById('settingsBtn').onclick=()=>show(elSettings);
+  document.getElementById('backBtn').onclick=()=>show(elMenu);
+  document.getElementById('againBtn').onclick=startGame;
+  document.getElementById('menuBtn').onclick=()=>{if(recording)stopRecording();clearAutoRec();stopMusic();setGameUI(false);state='menu';document.getElementById('stage').classList.remove('fs');resize();show(elMenu);};
+  elMute.onclick=()=>{muted=!muted;elMute.textContent=muted?'🔇':'🔊';};
+  document.getElementById('pauseBtn').onclick=togglePause;
+  document.getElementById('resumeBtn').onclick=togglePause;
+  document.getElementById('recBtn').onclick=()=>{ recording ? stopRecording() : startRecording(); };
+
+  // ∞ ENDLESS MODE toggle (in Settings)
+  const endlessTog=document.getElementById('endlessToggle');
+  endlessTog.classList.toggle('on',endlessMode);
+  endlessTog.onclick=()=>{ endlessMode=!endlessMode; endlessTog.classList.toggle('on',endlessMode); };
+  // 🔢 RING COUNTER toggle (in Settings)
+  const ringCounterTog=document.getElementById('ringCounterToggle');
+  ringCounterTog.classList.toggle('on',cfg.ringCounter);
+  ringCounterTog.onclick=()=>{ cfg.ringCounter=!cfg.ringCounter; ringCounterTog.classList.toggle('on',cfg.ringCounter); };
+
+  document.getElementById('pauseMenuBtn').onclick=()=>{
+    if(recording)stopRecording();
+    clearAutoRec();
+    paused=false;stopMusic();setGameUI(false);state='menu';
+    document.getElementById('pauseOverlay').classList.add('hidden');
+    document.getElementById('stage').classList.remove('fs');resize();
+    show(elMenu);
+  };
+
+  // sliders
+  const bind=(id,valId,fn,fmt)=>{const r=document.getElementById(id),v=document.getElementById(valId);
+    r.oninput=e=>{const out=fn(+e.target.value);v.textContent=fmt?fmt(+e.target.value):out;};};
+  bind('ringsRange','ringsVal',x=>cfg.rings=x);
+  bind('spinRange','spinVal',x=>(cfg.spin=x/1000),x=>(x/10).toFixed(1));
+  bind('gapRange','gapVal',x=>(cfg.gap=x*Math.PI/180),x=>x+'°');
+  bind('musicDurRange','musicDurVal',x=>(cfg.musicDur=x/10),x=>(x/10).toFixed(1)+'s');
+  bind('growRange','growVal',x=>(cfg.ballGrowRate=x*0.005),x=>(x*0.3).toFixed(0)+' px/s');
+  bind('shrinkRange','shrinkVal',x=>(cfg.shrinkOnHit=x/100),x=>x+'%');
+
+  // chaos physics sliders
+  document.getElementById('chaosSpeedRange').oninput=e=>{
+    cfg.chaosSpeed=+e.target.value/10;
+    document.getElementById('chaosSpeedVal').textContent=cfg.chaosSpeed.toFixed(1);
+  };
+  document.getElementById('gravRange').oninput=e=>{
+    cfg.gravity=+e.target.value/100;
+    document.getElementById('gravVal').textContent=cfg.gravity.toFixed(2);
+  };
+  document.getElementById('chaosDevRange').oninput=e=>{
+    cfg.chaosDeviation=+e.target.value;
+    document.getElementById('chaosDevVal').textContent=e.target.value+'°';
+  };
+  const grad=document.getElementById('gradToggle');
+  const rainbowRing=document.getElementById('rainbowRingToggle');
+  grad.onclick=()=>{
+    cfg.ringGradient=!cfg.ringGradient;
+    if(cfg.ringGradient){cfg.ringRainbow=false;rainbowRing.classList.remove('on');}
+    grad.classList.toggle('on',cfg.ringGradient);
+    recolorRings();
+  };
+  rainbowRing.onclick=()=>{
+    cfg.ringRainbow=!cfg.ringRainbow;
+    if(cfg.ringRainbow){cfg.ringGradient=false;grad.classList.remove('on');}
+    rainbowRing.classList.toggle('on',cfg.ringRainbow);
+    recolorRings();
+  };
+  const hardMode=document.getElementById('hardModeToggle');
+  hardMode.onclick=()=>{cfg.hardMode=!cfg.hardMode;hardMode.classList.toggle('on',cfg.hardMode);};
+
+  // 🔄 Alternating / synchronized directions
+  const syncDir=document.getElementById('syncDirToggle');
+  syncDir.onclick=()=>{cfg.syncDirs=!cfg.syncDirs;syncDir.classList.toggle('on',cfg.syncDirs);
+    if(cfg.syncDirs){cfg.varVel=false;document.getElementById('varVelToggle').classList.remove('on');}};
+  // 🌀 Varied layer speeds (the video look)
+  const varVel=document.getElementById('varVelToggle');
+  varVel.onclick=()=>{cfg.varVel=!cfg.varVel;varVel.classList.toggle('on',cfg.varVel);
+    if(cfg.varVel){cfg.syncDirs=false;document.getElementById('syncDirToggle').classList.remove('on');}};
+  // ↔️ Reverse obstacle direction on hit
+  const revDir=document.getElementById('reverseDirToggle');
+  revDir.onclick=()=>{cfg.reverseDirOnHit=!cfg.reverseDirOnHit;revDir.classList.toggle('on',cfg.reverseDirOnHit);};
+
+  // ---- COUNTDOWN COLORS (translated)
+  const COUNTDOWN_COLORS=[
+    {name:'White',       val:'#ffffff'},
+    {name:'Neon cyan',   val:'#39e6d4'},
+    {name:'Neon red',    val:'#ff3b5c'},
+    {name:'Neon yellow', val:'#ffd23f'},
+  ];
+  const cdWrap=document.getElementById('countdownWrap');
+  const cdToggle=document.getElementById('countdownToggle');
+  cdToggle.onclick=()=>{cfg.countdown=!cfg.countdown;cdToggle.classList.toggle('on',cfg.countdown);cdWrap.classList.toggle('open',cfg.countdown);};
+  const cdChips=document.getElementById('cdColorChips');
+  COUNTDOWN_COLORS.forEach(c=>{
+    const ch=document.createElement('button');
+    ch.className='ep-chip'+(c.val===cfg.countdownColor?' on':'');
+    ch.textContent=c.name;
+    ch.onclick=()=>{cfg.countdownColor=c.val;cdChips.querySelectorAll('.ep-chip').forEach(x=>x.classList.remove('on'));ch.classList.add('on');};
+    cdChips.appendChild(ch);
+  });
+  // cd overlay text toggle
+  const cdTextToggle=document.getElementById('cdTextToggle');
+  cdTextToggle.onclick=()=>{
+    cfg.cdShowText=!cfg.cdShowText;
+    cdTextToggle.classList.toggle('on',cfg.cdShowText);
+    cdTextToggle.textContent=cfg.cdShowText?'on':'off';
+  };
+  document.getElementById('cdCustomTextInput').oninput=e=>{cfg.cdCustomText=e.target.value.trim();};
+
+  // 📹 Auto-record on start + duration input (accepts int or float)
+  const arWrap=document.getElementById('autoRecWrap');
+  const arToggle=document.getElementById('autoRecToggle');
+  arToggle.onclick=()=>{cfg.autoRec=!cfg.autoRec;arToggle.classList.toggle('on',cfg.autoRec);arWrap.classList.toggle('open',cfg.autoRec);};
+  const arInput=document.getElementById('autoRecDurInput');
+  arInput.oninput=e=>{
+    const v=parseFloat(String(e.target.value).replace(',','.').trim());
+    cfg.autoRecDur=(isFinite(v)&&v>0)?v:10;
+  };
+
+  // 🚫 bad-take rejection (on by default)
+  const rejectTg=document.getElementById('rejectToggle');
+  rejectTg.classList.toggle('on',cfg.rejectBugs);
+  rejectTg.onclick=()=>{cfg.rejectBugs=!cfg.rejectBugs;rejectTg.classList.toggle('on',cfg.rejectBugs);};
+
+  // 📁 choose save folder (File System Access API; falls back to normal download)
+  const folderBtn=document.getElementById('folderBtn');
+  const folderName=document.getElementById('folderName');
+  folderBtn.onclick=async()=>{
+    if(!window.showDirectoryPicker){
+      folderName.textContent='browser does not support folder picker — normal download will be used';
+      return;
+    }
+    try{
+      dirHandle=await window.showDirectoryPicker();
+      let perm='granted';
+      try{ perm=await dirHandle.requestPermission({mode:'readwrite'}); }catch(_){}
+      folderName.textContent=(perm==='granted')
+        ? 'saving to «'+dirHandle.name+'»'
+        : '«'+dirHandle.name+'» — no write access';
+    }catch(e){ /* user cancelled picker */ }
+  };
+
+  // 🔊 custom collision sound
+  const hitFile=document.getElementById('hitFile'), hitName=document.getElementById('hitName');
+  const customHitTg=document.getElementById('customHitToggle');
+  hitFile.onchange=e=>{
+    const f=e.target.files[0];if(!f)return;
+    hitName.textContent=f.name;
+    f.arrayBuffer().then(buf=>{ hitRawBuf=buf; hitBuffer=null; decodeHit(); });
+    cfg.customHit=true;customHitTg.classList.add('on');   // auto-enable on import
+  };
+  customHitTg.onclick=()=>{cfg.customHit=!cfg.customHit;customHitTg.classList.toggle('on',cfg.customHit);};
+  bind('hitVolRange','hitVolVal',x=>(cfg.hitVol=x/100),x=>x+'%');
+  const bgToggle=document.getElementById('bgToggle');
+  bgToggle.onclick=()=>{cfg.bgMusic=!cfg.bgMusic;bgToggle.classList.toggle('on',cfg.bgMusic);};
+
+  // watermark
+  document.getElementById('wmInput').oninput=e=>cfg.watermark=e.target.value;
+
+  // ring curve chips
+  const curveRow=document.getElementById('curveRow');
+  RING_CURVES.forEach(c=>{const d=document.createElement('div');d.className='curve'+(c.id===cfg.ringCurve?' on':'');
+    d.textContent=c.name;d.onclick=()=>{cfg.ringCurve=c.id;curveRow.querySelectorAll('.curve').forEach(x=>x.classList.remove('on'));d.classList.add('on');};
+    curveRow.appendChild(d);});
+
+  // music import
+  const musicFile=document.getElementById('musicFile'), musicName=document.getElementById('musicName');
+  musicFile.onchange=e=>{const f=e.target.files[0];if(!f)return;
+    if(musicEl){try{musicEl.pause();}catch(_){}}
+    musicEl=new Audio(URL.createObjectURL(f));musicEl.loop=true;musicName.textContent=f.name;
+    musicBuffer=null;                               // декодируем копию для оффлайн-рендера звука
+    f.arrayBuffer().then(buf=>{ if(!ensureAudio())return; audioCtx.decodeAudioData(buf.slice(0)).then(b=>{musicBuffer=b;}).catch(err=>console.warn('decode music failed',err)); });
+  };
+
+  // ---- EVENT CHIPS + POPUPS ----
+  const grid=document.getElementById('eventGrid');
+
+  function buildSlider(wrap, p, ecRef){
+    const row=document.createElement('div'); row.className='ep-row';
+    const lbl=document.createElement('label');
+    lbl.innerHTML=`<span>${p.label}</span><b id="ep_${p.key}">${p.fmt(p.val)}</b>`;
+    const inp=document.createElement('input');
+    inp.type='range'; inp.min=p.min; inp.max=p.max; inp.value=p.val;
+    inp.oninput=e=>{
+      const v=+e.target.value;
+      ecRef[p.key]=v;
+      document.getElementById('ep_'+p.key).textContent=p.fmt(v);
+    };
+    row.appendChild(lbl); row.appendChild(inp);
+    wrap.appendChild(row);
+  }
+
+  function buildChips(wrap, c, ecRef){
+    const row=document.createElement('div'); row.className='ep-row';
+    const lbl=document.createElement('label');
+    lbl.innerHTML=`<span>${c.label}</span>`;
+    row.appendChild(lbl);
+    const chipRow=document.createElement('div'); chipRow.className='ep-chips';
+    c.options.forEach((opt,i)=>{
+      const ch=document.createElement('button');
+      ch.className='ep-chip'+(ecRef[c.key]===opt?' on':'');
+      ch.textContent=c.labels?c.labels[i]:opt;
+      ch.onclick=()=>{
+        ecRef[c.key]=opt;
+        chipRow.querySelectorAll('.ep-chip').forEach(x=>x.classList.remove('on'));
+        ch.classList.add('on');
+      };
+      chipRow.appendChild(ch);
+    });
+    row.appendChild(chipRow);
+    wrap.appendChild(row);
+  }
+
+  EVENTS.forEach(ev=>{
+    // determine if full-width
+    const isFull = (ev.params&&ev.params.length>2)||(ev.chips&&ev.chips.length>0) || ev.id==='split';
+    const wrap=document.createElement('div');
+    wrap.className='event-wrap'+(isFull?' full':'');
+    wrap.dataset.id=ev.id;
+
+    const card=document.createElement('div');
+    card.className='event';
+    card.innerHTML=`<div class="top">${ev.emoji} ${ev.name}</div><div class="desc">${ev.desc}</div>`;
+
+    const popup=document.createElement('div');
+    popup.className='event-popup'+(isFull?' full':'');
+
+    // build param sliders
+    const ecRef=cfg.ec[ev.id];
+    (ev.params||[]).forEach(p=>buildSlider(popup,p,ecRef));
+    (ev.chips||[]).forEach(c=>buildChips(popup,c,ecRef));
+
+    card.onclick=()=>{
+      const wasOn=cfg.events[ev.id];
+      cfg.events[ev.id]=!wasOn;
+      card.classList.toggle('on',cfg.events[ev.id]);
+      wrap.classList.toggle('open',cfg.events[ev.id]);
+    };
+
+    wrap.appendChild(card);
+    wrap.appendChild(popup);
+    grid.appendChild(wrap);
+  });
+
+  function refreshChips(){
+    grid.querySelectorAll('.event-wrap').forEach(w=>{
+      const on=cfg.events[w.dataset.id];
+      w.querySelector('.event').classList.toggle('on',on);
+      w.classList.toggle('open',on);
+    });
+  }
+
+  document.getElementById('allOn').onclick=()=>{EVENTS.forEach(e=>cfg.events[e.id]=true);refreshChips();};
+  document.getElementById('allOff').onclick=()=>{EVENTS.forEach(e=>cfg.events[e.id]=false);refreshChips();};
+
+  resize();show(elMenu);
+
+  // ---- SPIN TRANSFER ----
+  const spinTransferWrap=document.getElementById('spinTransferWrap');
+  const spinTransferTog=document.getElementById('spinTransferToggle');
+  spinTransferTog.onclick=()=>{
+    cfg.spinTransfer=!cfg.spinTransfer;
+    spinTransferTog.classList.toggle('on',cfg.spinTransfer);
+    spinTransferWrap.classList.toggle('open',cfg.spinTransfer);
+  };
+  document.getElementById('spinTransferRange').oninput=e=>{
+    cfg.spinTransferPct=+e.target.value;
+    document.getElementById('spinTransferVal').textContent=e.target.value+'%';
+  };
+
+  // ---- VISUAL SQUEEZE ----
+  const squeezeWrap=document.getElementById('squeezeWrap');
+  const squeezeTog=document.getElementById('squeezeToggle');
+  squeezeTog.onclick=()=>{
+    cfg.visualSqueeze=!cfg.visualSqueeze;
+    squeezeTog.classList.toggle('on',cfg.visualSqueeze);
+    squeezeWrap.classList.toggle('open',cfg.visualSqueeze);
+  };
+  document.getElementById('squeezeAmtRange').oninput=e=>{
+    cfg.squeezeAmt=+e.target.value;
+    document.getElementById('squeezeAmtVal').textContent=e.target.value;
+  };
+  document.getElementById('squeezeRecRange').oninput=e=>{
+    cfg.squeezeRec=+e.target.value/100;
+    document.getElementById('squeezeRecVal').textContent=(+e.target.value/100).toFixed(2);
+  };
+
+  // ---- TIME-BASED RING DRIFT ----
+  const timeDriftWrap=document.getElementById('timeDriftWrap');
+  const timeDriftTog=document.getElementById('timeDriftToggle');
+  timeDriftTog.onclick=()=>{
+    cfg.timeDrift=!cfg.timeDrift;
+    timeDriftTog.classList.toggle('on',cfg.timeDrift);
+    timeDriftWrap.classList.toggle('open',cfg.timeDrift);
+  };
+  document.getElementById('timeDriftSpeedRange').oninput=e=>{
+    cfg.timeDriftSpeed=+e.target.value/10;
+    document.getElementById('timeDriftSpeedVal').textContent=cfg.timeDriftSpeed.toFixed(1);
+  };
+  document.getElementById('timeDriftMinRange').oninput=e=>{
+    cfg.timeDriftMin=+e.target.value;
+    document.getElementById('timeDriftMinVal').textContent=e.target.value+'%';
+  };
+
+  // ---- OVERLAY TEXT ----
+  const overlayTextWrap=document.getElementById('overlayTextWrap');
+  const overlayTextTog=document.getElementById('overlayTextToggle');
+  overlayTextTog.onclick=()=>{
+    cfg.overlayText=!cfg.overlayText;
+    overlayTextTog.classList.toggle('on',cfg.overlayText);
+    overlayTextWrap.classList.toggle('open',cfg.overlayText);
+  };
+  document.getElementById('overlayTextInput').oninput=e=>{cfg.overlayTextStr=e.target.value;};
+  // position chips
+  const oTPosChips=document.getElementById('overlayTextPosChips');
+  [['top','Top'],['center','Center'],['bottom','Bottom']].forEach(([val,lbl])=>{
+    const ch=document.createElement('button');
+    ch.className='ep-chip'+(val===cfg.overlayTextPos?' on':'');
+    ch.textContent=lbl;
+    ch.onclick=()=>{
+      cfg.overlayTextPos=val;
+      oTPosChips.querySelectorAll('.ep-chip').forEach(x=>x.classList.remove('on'));
+      ch.classList.add('on');
+    };
+    oTPosChips.appendChild(ch);
+  });
+
+  // ---- FILE INDEX SLIDER ----
+  document.getElementById('fileIdxRange').oninput=e=>{
+    cfg.fileIdx=+e.target.value;
+    document.getElementById('fileIdxVal').textContent=cfg.fileIdx;
+    const prev=document.getElementById('filePreview');
+    if(prev) prev.textContent='next: ball-escape-'+String(cfg.fileIdx).padStart(4,'0')+'.webm';
+  };
+})();
+</script>
+</body>
+</html>
